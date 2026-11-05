@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block shell %}
+<div class="auth-wrap">
+  <div class="text-center mb-3"><div class="logo mx-auto">C</div><h1 class="h3 fw-bold mt-2 mb-0">CorrectIA</h1><p class="text-muted small">Plateforme de correction d'examens assistée par IA</p></div>
+  <div class="card auth-card"><div class="card-body p-4">
+    <h2 class="h5 fw-semibold">Connexion</h2><p class="text-muted small">Accédez à votre espace avec votre adresse e-mail.</p>
+    {% if error %}<div class="alert alert-danger py-2 small" role="alert">E-mail ou mot de passe incorrect.</div>{% endif %}
+    <form method="post" novalidate><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label small fw-medium" for="email">Adresse e-mail</label>
+      <input id="email" name="email" type="email" class="form-control mb-3" placeholder="prenom.nom@universite.cm" value="{{ email }}" autocomplete="username" required autofocus>
+      <label class="form-label small fw-medium" for="password">Mot de passe</label>
+      <input id="password" name="password" type="password" class="form-control {{ 'is-invalid' if error }}" placeholder="Saisissez votre mot de passe" autocomplete="current-password" required>
+      {% if error %}<div class="invalid-feedback">Vérifiez votre mot de passe puis réessayez.</div>{% endif %}
+      <div class="d-flex justify-content-between my-3 small">
+        <label class="form-check"><input class="form-check-input" type="checkbox" name="remember"> <span class="form-check-label">Se souvenir de moi</span></label>
+        <a href="{{ url_for('auth.forgot') }}">Mot de passe oublié ?</a>
+      </div>
+      <button class="btn btn-primary w-100">Se connecter</button>
+    </form>
+    <hr><p class="text-muted small mb-0">Un seul accès pour tous : vous êtes dirigé vers l'espace correspondant à votre rôle.</p>
+  </div></div>
+</div>
+{% endblock %}

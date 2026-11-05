@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% from "_macros.html" import header, pager %}
+{% block title %}Journal d'activité{% endblock %}
+{% block content %}
+{% call header("Journal d'activité", "Qui a fait quoi et quand · valeurs avant et après") %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.journal_csv', q=f.q or None, auteur=f.auteur, periode=f.periode) }}">Exporter (CSV)</a>{% endcall %}
+<div class="card">
+  <form class="card-body d-flex gap-2 flex-wrap" method="get">
+    <input class="form-control" style="max-width:320px" name="q" value="{{ f.q }}" placeholder="Rechercher une action ou un objet…" aria-label="Rechercher">
+    <select class="form-select w-auto" name="auteur" aria-label="Auteur" data-autosubmit><option value="">Tous les auteurs</option>{% for a in authors %}<option value="{{ a.id }}" {{ 'selected' if f.auteur == a.id }}>{{ a.nom }}</option>{% endfor %}</select>
+    <select class="form-select w-auto" name="periode" aria-label="Période" data-autosubmit>{% for v, l in [('1', 'Dernières 24 h'), ('7', '7 derniers jours'), ('30', '30 derniers jours'), ('90', '90 derniers jours'), ('', 'Tout')] %}<option value="{{ v }}" {{ 'selected' if f.periode == v }}>{{ l }}</option>{% endfor %}</select>
+    <button class="btn btn-outline-secondary">Filtrer</button>
+  </form>
+  <div class="table-responsive"><table class="table mb-0" id="tbl-journal"><thead><tr><th>Date et heure</th><th>Auteur</th><th>Action</th><th>Objet</th><th>Avant</th><th>Après</th></tr></thead><tbody>
+  {% for e in entries %}<tr><td class="text-nowrap">{{ e.date }}</td><td>{{ e.auteur }}</td><td>{{ e.action }}</td><td>{{ e.objet }}</td><td class="text-muted">{{ e.avant }}</td><td>{{ e.apres }}</td></tr>{% else %}<tr><td colspan="9" class="text-center text-muted py-4">Aucune donnée.</td></tr>{% endfor %}</tbody></table></div>
+  {{ pager(1 if entries else 0, entries|length, entries|length, "entrées (500 maximum)") }}
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "_macros.html" import header %}
+{% block title %}Importer des copies{% endblock %}
+{% block content %}
+{{ header("Importer des copies", "Envoyez les copies numérisées (images ou PDF) : le texte est lu par OCR puis découpé par question") }}
+<div class="d-flex gap-4 mb-3 flex-wrap"><div class="step {{ 'done' if lot else 'on' }}"><span class="n">{{ '✓' if lot else 1 }}</span>Choisir l'examen et déposer</div><div class="step {{ 'on' if lot }}"><span class="n">2</span>Traitement</div></div>
+{% if not lot %}
+<form class="card" method="post" enctype="multipart/form-data" action="{{ url_for('enseignant.import_copies_post') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="card-body vstack gap-3">
+  <div style="max-width:420px"><label class="form-label">Examen concerné</label><select class="form-select" name="examen">{% for e in exams %}<option value="{{ e.id }}" {{ 'selected' if e.id == selected }} {{ 'disabled' if not e.pret }}>{{ e.titre }} ({{ e.session }}){{ '' if e.pret else ' — examen incomplet' }}</option>{% endfor %}</select></div>
+  <div class="dropzone" id="dropzone" data-ext="pdf,png,jpg" data-max-mb="20" data-max-files="100">
+    <div class="fw-semibold">Glissez-déposez vos copies ici</div><div class="text-muted my-1">ou</div>
+    <label class="btn btn-outline-primary mb-2">Parcourir les fichiers<input id="files" type="file" name="fichiers" multiple accept=".pdf,.png,.jpg,.jpeg" hidden></label>
+    <div class="small text-muted">Formats : PNG, JPG ou PDF (une copie par fichier) · 20 Mo maximum par fichier · 100 copies maximum par lot</div></div>
+  <div id="file-list" hidden><div class="fw-semibold mb-1">Fichiers sélectionnés (<span id="file-count">0</span>)</div>
+    <table class="table table-sm border"><thead><tr><th>Fichier</th><th>Taille</th><th>Contrôle</th></tr></thead><tbody id="file-rows"></tbody></table></div>
+  <div class="small text-muted">Les noms de fichiers sont toujours générés par le serveur. Le texte lu est envoyé à un service d'IA externe : utilisez des données fictives pour les tests.</div>
+</div><div class="card-footer text-end"><button class="btn btn-primary" id="btn-import" disabled>Importer</button></div></form>
+{% else %}
+<div class="card" id="lot-progress" data-url="{{ url_for('enseignant.batch_status', lot=lot) }}"><div class="card-body">
+  <h2 class="h5">Traitement du lot n°{{ lot }}</h2>
+  <div class="d-flex justify-content-between small"><span>Progression globale</span><strong id="lot-pct">0 %</strong></div>
+  <div class="progress my-2"><div class="progress-bar" id="lot-bar" style="width:0"></div></div>
+  <ul class="list-unstyled mb-3" id="lot-steps"></ul>
+  <div class="alert alert-light border small mb-0" id="lot-note">Vous pouvez quitter cette page : la lecture continue en arrière-plan. La correction par l'IA viendra dans une étape suivante.</div></div></div>
+<div class="d-flex gap-2 mt-3"><a class="btn btn-primary" href="{{ url_for('enseignant.identify', exam_id=selected) }}">Identifier les copies</a><a class="btn btn-outline-primary" href="{{ url_for('enseignant.exam', exam_id=selected, onglet='copies') }}">Voir les copies</a>
+  <form method="post" action="{{ url_for('enseignant.reread', exam_id=selected) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary">Relancer la lecture des copies en erreur</button></form></div>
+{% endif %}
+{% endblock %}

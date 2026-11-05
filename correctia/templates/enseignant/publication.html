@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% from "_macros.html" import badge, crumbs %}
+{% block title %}Publication{% endblock %}
+{% block content %}
+{% if not pub %}
+<div class="page-head"><div><h1>Publication des résultats</h1></div></div><div class="card"><div class="card-body text-center text-muted py-5">Aucun examen à publier.</div></div>
+{% else %}
+{% set exam = pub.exam %}{% set blocked = not pub.ready %}
+{{ crumbs([("Publication", None), (exam.titre, None)]) }}
+<div class="page-head"><div><h1>Publication des résultats</h1><p class="text-muted mb-0">{{ exam.titre }} · {{ exam.domaine }} · {{ exam.session }}</p></div>
+  <div class="d-flex gap-2 align-items-center">{% if pub.choices|length > 1 %}<form method="get"><select class="form-select" name="examen" onchange="this.form.submit()" aria-label="Examen">{% for c in pub.choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == exam.id }}>{{ c.titre }}</option>{% endfor %}</select></form>{% endif %}</div></div>
+{% if pub.publie %}<div class="alert alert-success"><strong>Résultats publiés</strong> le {{ exam.date_pub }}.</div>{% elif blocked %}<div class="alert alert-danger"><strong>Publication impossible</strong><br>Au moins un contrôle bloquant n'est pas satisfait. Traitez les points en rouge avant de publier (R8).</div>
+{% else %}<div class="alert alert-success"><strong>Prêt à publier</strong> — toutes les notes sont validées.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-lg-8 vstack gap-3">
+    <div class="card"><div class="card-header">Vérifications avant publication</div><ul class="list-group list-group-flush">
+      {% for label, ok, block in pub.checks %}<li class="list-group-item d-flex align-items-center gap-3"><span class="check {{ 'bg-success' if ok else 'bg-danger' }}">{{ '✓' if ok else '✕' }}</span><span class="{{ 'fw-bold text-danger' if not ok }}">{{ label }}</span>{% if not ok and block %}<span class="badge text-bg-danger ms-auto">Bloquant</span>{% endif %}</li>{% endfor %}</ul></div>
+    {% if pub.blocked %}<div class="card"><div class="card-header">Copies non validées ({{ pub.blocked|length }})</div><table class="table mb-0"><thead><tr><th>Copie</th><th>Motif</th><th></th></tr></thead><tbody>
+      {% for code, why, st in pub.blocked %}<tr><td class="fw-semibold mono">{{ code }}</td><td>{{ badge(st, why) }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('enseignant.identify', exam_id=exam.id) if why == 'Étudiant non identifié' else url_for('enseignant.exam', exam_id=exam.id, onglet='copies') }}">{{ 'Identifier' if why == 'Étudiant non identifié' else 'Voir' }}</a></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  </div>
+  <div class="col-lg-4"><form class="card" id="form-pub" method="post" action="{{ url_for('enseignant.publish', exam_id=exam.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="card-header">Résumé avant publication</div>
+    <input type="hidden" name="examen" value="{{ exam.id }}">
+    <ul class="list-group list-group-flush">{% for k, v in pub.resume %}<li class="list-group-item d-flex justify-content-between"><span class="text-muted">{{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}</ul>
+    <div class="card-body vstack gap-2"><div class="alert alert-warning small my-2">Une fois publiés, les résultats sont visibles par les étudiants et ne peuvent plus être modifiés sans journalisation.</div>
+      <button class="btn btn-primary" {{ 'disabled' if blocked }}>Publier les résultats</button>
+      {% if blocked %}<div class="small text-muted">Le bouton est désactivé tant que toutes les notes ne sont pas validées.</div>{% endif %}</div></form></div>
+</div>
+{% endif %}
+{% endblock %}

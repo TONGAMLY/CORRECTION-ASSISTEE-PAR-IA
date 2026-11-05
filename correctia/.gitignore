@@ -1,0 +1,7 @@
+.env
+*.db
+__pycache__/
+.pytest_cache/
+database/seed_dev.sql
+uploads/
+database/comptes_partage.sql

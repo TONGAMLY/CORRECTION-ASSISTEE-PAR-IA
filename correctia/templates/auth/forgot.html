@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block shell %}
+<div class="auth-wrap"><div class="card auth-card"><div class="card-body p-4">
+  <h1 class="h5">Mot de passe oublié</h1>
+  {% if sent %}
+  <div class="alert alert-success small">Si un compte actif correspond à cette adresse, votre demande a été transmise à l'administrateur. Il vous remettra un mot de passe temporaire, à changer dès la première connexion.</div>
+  {% else %}
+  <p class="text-muted small">Saisissez votre e-mail : l'administrateur sera prévenu et vous remettra un mot de passe temporaire.</p>
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="email" name="email" class="form-control mb-3" placeholder="prenom.nom@universite.cm" required autocomplete="email">
+    <button class="btn btn-primary w-100">Envoyer la demande</button></form>
+  {% endif %}
+  <a class="d-block text-center mt-3 small" href="{{ url_for('auth.login') }}">← Retour à la connexion</a>
+</div></div></div>
+{% endblock %}
