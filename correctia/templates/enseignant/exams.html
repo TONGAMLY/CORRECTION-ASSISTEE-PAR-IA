@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "_macros.html" import badge, header, progress %}
+{% block title %}Mes examens{% endblock %}
+{% block content %}
+{% call header("Mes examens", "Créez, corrigez et publiez vos examens") %}<a class="btn btn-primary" href="{{ url_for('enseignant.exam_form') }}">+ Nouvel examen</a>{% endcall %}
+<div class="card"><div class="card-body d-flex gap-2"><input class="form-control" style="max-width:320px" placeholder="Rechercher un examen…" data-filter="#tbl-exams" aria-label="Rechercher">
+  <select class="form-select w-auto" data-filter="#tbl-exams" data-filter-col="2" aria-label="Statut"><option>Tous les statuts</option><option>Brouillon</option><option>En correction</option><option>Publié</option></select></div>
+<div class="table-responsive"><table class="table mb-0" id="tbl-exams"><thead><tr><th>Examen</th><th>Date</th><th>Statut</th><th>Copies</th><th style="width:150px">Avancement</th><th></th></tr></thead><tbody>
+{% for e in exams %}<tr><td><div class="fw-semibold">{{ e.titre }}</div><div class="small text-muted">{{ e.domaine }} · {{ e.session }}{% if e.anonyme %} · anonyme{% endif %}</div></td><td>{{ e.date }}</td><td>{{ badge(e.statut) }}</td><td>{{ e.copies }}</td><td>{{ progress(e.avancement) }}</td>
+<td class="text-end text-nowrap"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('enseignant.exam', exam_id=e.id) }}">Ouvrir</a>
+{% if not e.publie %}<form class="d-inline" method="post" action="{{ url_for('enseignant.exam_delete', exam_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" data-confirm="Supprimer l'examen « {{ e.titre }} » et toutes ses copies ? Cette action est définitive.">Supprimer</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="9" class="text-center text-muted py-4">Aucune donnée.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

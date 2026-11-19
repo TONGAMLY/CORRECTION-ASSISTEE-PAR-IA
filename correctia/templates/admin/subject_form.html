@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "_macros.html" import header, crumbs %}
+{% block title %}{{ 'Modifier la matière' if edit else 'Nouvelle matière' }}{% endblock %}
+{% block content %}
+{{ crumbs([("Matières et types", url_for('admin.subjects')), ("Modifier la matière" if edit else "Nouvelle matière", None)]) }}
+{{ header("Modifier la matière" if edit else "Nouvelle matière", "Une matière regroupe des examens ; elle est liée à des enseignants et à des étudiants") }}
+<div class="row g-3"><div class="col-lg-8">
+<form class="card" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-header fw-semibold">Informations de la matière</div>
+  <div class="card-body row g-3">
+    <div class="col-md-4"><label class="form-label" for="code">Code</label><input class="form-control" id="code" name="code" maxlength="50" value="{{ subject.code or '' }}" required><div class="form-text">Unique, par exemple INF301</div></div>
+    <div class="col-md-8"><label class="form-label" for="intitule">Intitulé</label><input class="form-control" id="intitule" name="intitule" maxlength="255" value="{{ subject.nom or '' }}" required></div>
+    <div class="col-md-4"><label class="form-label" for="annee">Année académique</label><select class="form-select" id="annee" name="annee">{% for y in years %}<option {{ 'selected' if y == subject.annee }}>{{ y }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="card-body border-top"><div class="fw-semibold">Enseignants affectés</div><div class="text-muted small mb-2">Seuls les enseignants affectés peuvent créer des examens pour cette matière.</div>
+    <div class="row g-2">{% for t in teachers %}<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="teacher_ids" value="{{ t.id }}" {{ 'checked' if t.id in subject.teacher_ids }}> <span class="form-check-label">{{ t.nom }}</span></label></div>
+    {% else %}<div class="col-12 text-muted small">Aucun enseignant actif. Créez-en dans « Utilisateurs ».</div>{% endfor %}</div></div>
+  <div class="card-body border-top"><div class="fw-semibold">Étudiants inscrits</div>
+    <div class="text-muted small mb-2">{% if subject.nb_etudiants %}{{ subject.nb_etudiants }} étudiant(s) inscrit(s).{% else %}Aucun étudiant inscrit pour le moment.{% endif %} Seuls les comptes étudiants existants sont inscrits (par matricule).</div>
+    <div class="row g-3"><div class="col-md-6"><label class="form-label" for="liste_csv">Importer une liste (CSV)</label><input type="file" class="form-control" id="liste_csv" name="liste_csv" accept=".csv,text/csv"><div class="form-text">Colonnes attendues : matricule ; nom ; prénom</div></div>
+    <div class="col-md-6"><label class="form-label" for="matricules">Ajouter manuellement</label><textarea class="form-control" id="matricules" name="matricules" rows="2" placeholder="Un matricule par ligne"></textarea></div></div></div>
+  <div class="card-footer d-flex justify-content-between"><a class="btn btn-outline-secondary" href="{{ url_for('admin.subjects') }}">Annuler</a><button class="btn btn-primary">{{ 'Enregistrer' if edit else 'Créer la matière' }}</button></div>
+</form></div>
+<div class="col-lg-4"><div class="card"><div class="card-header fw-semibold">À savoir</div><div class="card-body small vstack gap-2 text-muted">
+  <div>• Les types d'examen se gèrent séparément et s'appliquent à toutes les matières.</div>
+  <div>• Retirer un enseignant ne supprime pas ses examens existants.</div>
+  <div>• Les étudiants inscrits peuvent être associés aux copies lors de l'identification.</div></div></div></div></div>
+{% endblock %}

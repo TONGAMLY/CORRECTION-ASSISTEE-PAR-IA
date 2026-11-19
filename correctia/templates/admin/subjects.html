@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% from "_macros.html" import header %}
+{% block title %}Matières et types{% endblock %}
+{% block content %}
+{{ header("Matières et types d'examen", "Les enseignants choisissent parmi les types que vous définissez") }}
+<div class="row g-3">
+<div class="col-lg-7"><div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold">Matières</span>
+  <a class="btn btn-sm btn-primary" href="{{ url_for('admin.subject_new') }}">+ Nouvelle matière</a></div>
+  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Code</th><th>Matière</th><th>Enseignants affectés</th><th></th></tr></thead><tbody>
+  {% for s in subjects %}<tr><td class="fw-semibold">{{ s.code }}</td><td>{{ s.nom }}</td><td class="text-muted small">{{ s.profs }}</td>
+    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.subject_edit', cours_id=s.id) }}">Modifier</a></td></tr>
+  {% else %}<tr><td colspan="4" class="text-center text-muted py-4">Aucune matière. Créez la première.</td></tr>{% endfor %}</tbody></table></div></div></div>
+<div class="col-lg-5"><div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold">Types d'examen</span>
+  <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#typeModal" data-fill='{"id":"","libelle":"","description":"","actif":true,"titre":"Nouveau type d'examen"}'>+ Nouveau type</button></div>
+  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Type</th><th>Actif</th><th></th></tr></thead><tbody>
+  {% for t in types %}<tr><td class="fw-semibold">{{ t.nom }}</td>
+    <td><span class="badge bg-{{ 'success' if t.actif else 'secondary' }}-subtle text-{{ 'success' if t.actif else 'secondary' }}-emphasis">{{ 'Actif' if t.actif else 'Désactivé' }}</span></td>
+    <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#typeModal" data-fill="{{ {'id': t.id, 'libelle': t.nom, 'description': t.description, 'actif': t.actif, 'titre': 'Modifier le type'}|tojson|forceescape }}">Modifier</button></td></tr>
+  {% else %}<tr><td colspan="3" class="text-center text-muted py-4">Aucun type d'examen.</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+<div class="card mt-3"><div class="card-header fw-semibold">Affecter un enseignant à une matière</div><div class="card-body">
+  <p class="text-muted small">Un enseignant ne peut créer des examens que pour les matières qui lui sont affectées.</p>
+  <form class="row g-3 align-items-end" method="post" action="{{ url_for('admin.subject_assign') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-4"><label class="form-label" for="ens">Enseignant</label><select class="form-select" id="ens" name="enseignant" required>{% for t in teachers %}<option value="{{ t.id }}">{{ t.nom }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label" for="mat">Matière</label><select class="form-select" id="mat" name="matiere" required>{% for s in subjects %}<option value="{{ s.id }}">{{ s.code }} – {{ s.nom }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100" {{ 'disabled' if not teachers or not subjects }}>Affecter</button></div></form>
+  <div class="alert alert-info mt-3 mb-0">Les types d'examen désactivés restent visibles sur les anciens examens mais ne peuvent plus être choisis.</div></div></div>
+
+<div class="modal fade" id="typeModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="{{ url_for('admin.type_save') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="">
+  <div class="modal-header"><h2 class="modal-title h6" data-modal-title>Nouveau type d'examen</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+  <div class="modal-body vstack gap-3">
+    <div><label class="form-label" for="t-lib">Libellé</label><input class="form-control" id="t-lib" name="libelle" maxlength="100" required><div class="form-text">Les enseignants le choisissent à la création d'un examen</div></div>
+    <div><label class="form-label" for="t-desc">Description (facultatif)</label><input class="form-control" id="t-desc" name="description"></div>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="t-actif" name="actif" checked><label class="form-check-label fw-semibold" for="t-actif">Type actif</label>
+      <div class="text-muted small">Un type désactivé reste visible sur les anciens examens mais ne peut plus être choisi.</div></div></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-primary">Enregistrer</button></div>
+</form></div></div>
+{% endblock %}

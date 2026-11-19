@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "_macros.html" import header, stat %}
+{% block title %}Rapports et statistiques{% endblock %}
+{% block content %}
+{% if not r %}
+{{ header("Rapports et statistiques") }}<div class="card"><div class="card-body text-center text-muted py-5">Aucune statistique disponible.</div></div>
+{% else %}
+{% call header("Rapports et statistiques", r.exam.titre ~ " · " ~ r.exam.copies ~ " copies") %}{% if r.choices|length > 1 %}<form method="get"><select class="form-select" name="examen" onchange="this.form.submit()" aria-label="Examen">{% for c in r.choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == r.exam.id }}>{{ c.titre }}</option>{% endfor %}</select></form>{% endif %}<a class="btn btn-outline-secondary d-print-none" href="{{ url_for('enseignant.reports_csv', examen=r.exam.id) }}">Exporter (CSV)</a><button type="button" class="btn btn-outline-secondary d-print-none" onclick="window.print()">Imprimer / PDF</button>{% endcall %}
+<div class="row g-3 mb-3">{% for k in r.kpis %}<div class="col-6 col-xl-3">{{ stat(*k) }}</div>{% endfor %}</div>
+<div class="row g-3"><div class="col-lg-7"><div class="card h-100"><div class="card-header">Répartition des notes</div><div class="card-body">
+  {% if r.hist %}{% set mx = [r.hist|map(attribute=1)|max, 1]|max %}<div class="hist">{% for lbl, n in r.hist %}<div><i style="height:{{ n / mx * 130 }}px"></i>{{ n }}<br>{{ lbl }}</div>{% endfor %}</div>
+  <div class="small text-muted mt-3">Notes sur 20 · moyenne {{ r.moyenne }} · taux de réussite {{ r.taux }}</div>{% else %}<div class="text-muted">Pas encore de notes validées.</div>{% endif %}</div></div></div>
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Qualité de la lecture et de l'IA</div><ul class="list-group list-group-flush">{% for k, v in r.quality %}<li class="list-group-item d-flex justify-content-between"><span>{{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}</ul></div></div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% from "_macros.html" import badge, crumbs %}
+{% block title %}Copie {{ code }}{% endblock %}
+{% block content %}
+{{ crumbs([("Copies à valider", url_for('enseignant.to_validate')), (c.exam_titre, url_for('enseignant.exam', exam_id=c.exam_id, onglet='copies')), (code, None)]) }}
+<div class="page-head"><div><h1>Copie {{ code }} {{ badge(c.statut) }}</h1><p class="text-muted mb-0">{% if c.anonyme %}Examen anonyme · l'identité de l'étudiant est masquée jusqu'à la publication (en-tête de la page 1 masqué){% else %}{{ c.pages }} page(s) lue(s){% endif %}</p></div>
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    {% if c.identifiee %}<span class="badge text-bg-success" title="{{ 'Affectée automatiquement d\'après le nom et le prénom lus sur la copie' if c.mode_ident == 'AUTO' else 'Identifiée' }}">Étudiant : {{ c.etudiant or 'identifié (nom masqué)' }}</span>
+    {% else %}<span class="badge text-bg-warning">Étudiant à identifier</span>
+      {% if not c.verrou %}<form method="post" action="{{ url_for('enseignant.copy_identify', code=code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}"><button class="btn btn-sm btn-outline-primary" title="Lit le nom et le prénom de l'en-tête et les compare aux étudiants inscrits à la matière">Reconnaître l'étudiant</button></form>{% endif %}{% endif %}
+    {% if c.prev %}<a class="btn btn-outline-secondary" href="{{ url_for('enseignant.copy', code=c.prev) }}">‹ Copie précédente</a>{% endif %}{% if c.next %}<a class="btn btn-outline-secondary" href="{{ url_for('enseignant.copy', code=c.next) }}">Copie suivante ›</a>{% endif %}</div></div>
+{% if c.message %}<div class="alert alert-warning small">{{ c.message }}</div>{% endif %}
+{% if c.ia_en_cours %}<div class="alert alert-info py-2 small">Correction IA en cours sur cet examen… la page se recharge toute seule.</div><script>setTimeout(function () { location.reload(); }, 6000);</script>{% endif %}
+<div class="row g-3">
+  <div class="col-xl-5"><div class="card h-100"><div class="card-header">Copie numérisée · page {{ page }} sur {{ c.pages }}</div><div class="card-body">
+    <div class="position-relative border rounded overflow-hidden" id="scan-box">
+      <img src="{{ url_for('enseignant.copy_page', code=code, numero=page) }}" alt="Page {{ page }} de la copie {{ code }}" class="img-fluid d-block w-100" id="scan-img">
+      {% if q.zone and q.page == page %}<div class="position-absolute" style="left:{{ q.zone[0] / 10 }}%;top:{{ q.zone[1] / 10 }}%;width:{{ q.zone[2] / 10 }}%;height:{{ q.zone[3] / 10 }}%;border:2px solid #f59f00;background:rgba(245,159,0,.18);pointer-events:none" aria-hidden="true"></div>{% endif %}</div>
+    <div class="small text-muted mt-2">{% if q.zone and q.page == page %}Zone surlignée : réponse associée à la question {{ q.ref }}{% if q.ex_n %} ({{ q.ex_titre }}){% endif %}{% elif q.zone %}La réponse à la question {{ q.ref }} est page {{ q.page }}.{% else %}Aucune zone repérée pour la question {{ q.ref }}.{% endif %}</div>
+    <div class="d-flex justify-content-between mt-2"><ul class="pagination pagination-sm mb-0">{% for p in range(1, c.pages + 1) %}<li class="page-item {{ 'active' if p == page }}"><a class="page-link" href="{{ url_for('enseignant.copy', code=code, q=q.n, p=p) }}">{{ p }}</a></li>{% endfor %}</ul>
+      <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" href="{{ url_for('enseignant.copy_page', code=code, numero=page) }}">Agrandir l'image</a></div></div></div></div>
+  <div class="col-xl-7">
+    <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2"><div class="q-pills vstack gap-1">
+      {% for g in c.groupes %}<div class="d-flex align-items-center gap-2 flex-wrap">
+        {% if g.n %}<span class="small fw-semibold text-muted me-1" title="{{ g.titre }}">{{ g.titre|truncate(28, True, '…') }}{% if g.a_verifier %} <span class="badge text-bg-warning">{{ g.a_verifier }} !</span>{% endif %}</span>{% endif %}
+        {% for x in g.questions %}<a class="btn btn-sm btn-outline-secondary {{ 'active' if x.n == q.n }}" href="{{ url_for('enseignant.copy', code=code, q=x.n) }}" title="{{ x.label }}">{{ ('Q' ~ x.ref) }} {{ '!' if x.statut == 'A_VERIFIER' else '✎' if x.statut == 'CORRIGE' else '✓' }}</a>{% endfor %}</div>{% endfor %}</div>
+      <div class="d-flex flex-column align-items-end gap-1"><span class="small {{ 'text-warning-emphasis' if q.statut == 'A_VERIFIER' else 'text-muted' }}">{{ c.a_verifier }} réponse(s) à vérifier sur {{ c.questions|length }}</span>
+        {% if not c.verrou and c.totaux.notees and c.totaux.validees < c.totaux.notees %}<button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#modal-valider-tout">✓ Tout valider…</button>{% endif %}</div></div>
+    <div class="card"><div class="card-header">{% if q.ex_n %}<span class="text-muted">{{ q.ex_titre }} ›</span> {% endif %}Question {{ q.ref }} · {{ q.type }}{% if q.pts %} · {{ q.pts|fr }} points{% endif %}</div><div class="card-body">
+      {% if q.ex_consigne %}<details class="mb-2"><summary class="small text-muted">Énoncé commun de l'exercice</summary><div class="border rounded p-2 small bg-body-tertiary mt-1" style="white-space:pre-line">{{ q.ex_consigne }}</div></details>{% endif %}
+      <p class="text-muted small" style="white-space:pre-line">{{ q.enonce }}</p>
+      <form method="post" action="{{ url_for('enseignant.copy_save_text', code=code, question_id=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}">
+        <div class="d-flex align-items-center gap-2 mb-1 flex-wrap"><strong>Texte lu par l'OCR</strong>
+          {% if q.conf is none %}{{ badge('A_VERIFIER', 'Réponse non repérée · à saisir') }}{% else %}{{ badge('OK' if q.fiable else 'A_VERIFIER', 'Confiance ' ~ (q.conf|round|int) ~ ' %' ~ ('' if q.fiable else ' · À vérifier')) }}{% endif %}
+          {% if q.corrige %}<span class="badge text-bg-light border">Corrigé par vous</span>{% endif %}
+          {% if q.corrige %}<button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-bs-toggle="collapse" data-bs-target="#orig">Voir le texte original</button>{% endif %}</div>
+        <textarea class="form-control" rows="6" name="texte" maxlength="20000" aria-label="Texte de la réponse">{{ q.ocr }}</textarea>
+        {% if q.corrige %}<div class="collapse mt-2" id="orig"><div class="border rounded p-2 small bg-light" style="white-space:pre-line">{{ q.original or '(vide)' }}</div></div>{% endif %}
+        <div class="d-flex justify-content-between mt-2 align-items-center"><span class="small text-muted">Le texte original est conservé : vos corrections ne l'écrasent pas (R9).</span><button class="btn btn-sm btn-primary">{{ 'Confirmer la lecture' if q.statut == 'A_VERIFIER' else 'Enregistrer le texte' }}</button></div></form>
+      <hr>
+      {% set nt = q.note %}{% set lock = c.verrou or (nt and nt.valide) %}
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><strong>Note de la réponse</strong>
+        {% if nt %}<span class="d-flex gap-1 flex-wrap">
+          {% if nt.valide %}<span class="badge text-bg-success">Validée</span>{% elif nt.statut == 'A_REVOIR' %}<span class="badge text-bg-warning">À revoir</span>{% elif nt.statut == 'AUTO' %}<span class="badge text-bg-secondary">Notée automatiquement</span>{% else %}<span class="badge text-bg-primary">Proposée par l'IA · à valider</span>{% endif %}
+          {% if nt.source == 'ENSEIGNANT' %}<span class="badge text-bg-light border">Modifiée par vous</span>{% endif %}
+          {% if nt.confiance is not none and nt.statut != 'AUTO' %}<span class="badge text-bg-light border" title="Confiance déclarée par l'IA dans sa notation">Confiance IA {{ nt.confiance }} %</span>{% endif %}</span>{% endif %}</div>
+      {% if not nt %}
+        <p class="small text-muted mb-2">Cette réponse n'a pas encore été corrigée.</p>
+        {% if not c.verrou and c.ia_dispo %}<form method="post" action="{{ url_for('enseignant.ia_grade_answer', code=code, question_id=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}"><button class="btn btn-sm btn-outline-primary">✦ Corriger cette réponse (IA)</button></form>
+        {% elif not c.ia_dispo %}<p class="small text-muted mb-0">Ajoutez GROQ_API_KEY dans .env pour activer la correction par l'IA.</p>{% endif %}
+      {% else %}
+        {% if nt.statut == 'A_REVOIR' and not nt.valide %}<div class="alert alert-warning py-2 small">Proposition à examiner : confiance faible, lecture incertaine ou texte modifié depuis la correction. Vérifiez les points avant de valider.</div>{% endif %}
+        <form id="fn" method="post" action="{{ url_for('enseignant.answer_save_notes', code=code, question_id=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}">
+          <div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr><th>Critère</th><th class="text-end">Max</th><th style="width:7rem">Points IA</th><th style="width:8rem">Points</th></tr></thead><tbody>
+          {% for cr in nt.criteres %}<tr><td>{{ cr.libelle }}{% if cr.com_ia %}<div class="small text-muted">✦ {{ cr.com_ia }}</div>{% endif %}
+              <input class="form-control form-control-sm mt-1" name="com_{{ cr.id }}" value="{{ cr.com_ens }}" maxlength="2000" placeholder="Votre commentaire (facultatif)" aria-label="Commentaire sur le critère {{ cr.libelle }}" {{ 'disabled' if lock }}></td>
+            <td class="text-end">{{ cr.max|fr }}</td><td class="text-muted">{{ cr.ia|fr if cr.ia is not none else '—' }}</td>
+            <td><input type="number" class="form-control form-control-sm {{ 'border-warning' if cr.modifie }}" name="pts_{{ cr.id }}" value="{{ cr.valeur if cr.valeur is not none else '' }}" min="0" max="{{ cr.max }}" step="0.25" aria-label="Points pour {{ cr.libelle }}" {{ 'disabled' if lock }}></td></tr>{% endfor %}
+          </tbody><tfoot><tr class="fw-semibold"><td>Total</td><td class="text-end">{{ nt.max|fr }}</td><td class="text-muted">{{ nt.total_ia|fr }}</td><td>{{ nt.total|fr }}</td></tr></tfoot></table></div>
+          {% if nt.justification %}<div class="small border rounded p-2 bg-body-tertiary mb-2"><strong>Justification de l'IA :</strong> {{ nt.justification }}</div>{% endif %}
+          {% if not lock %}<div class="d-flex gap-2 flex-wrap"><button class="btn btn-sm btn-outline-primary">Enregistrer les points</button>
+            <button class="btn btn-sm btn-success" formaction="{{ url_for('enseignant.answer_validate', code=code, question_id=q.id) }}">✓ Valider la réponse</button></div>{% endif %}
+        </form>
+        <div class="d-flex gap-2 flex-wrap mt-2">
+          {% if nt.valide and not c.verrou %}<form method="post" action="{{ url_for('enseignant.answer_reopen', code=code, question_id=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}"><button class="btn btn-sm btn-outline-secondary">Rouvrir pour modifier</button></form>
+          {% elif not lock and c.ia_dispo %}<form method="post" action="{{ url_for('enseignant.ia_grade_answer', code=code, question_id=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}"><button class="btn btn-sm btn-outline-secondary" data-confirm="Corriger à nouveau avec l'IA ? Vos modifications de points non validées seront remplacées.">✦ Recorriger (IA)</button></form>{% endif %}</div>
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+<div class="card mt-3"><div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3"><div><div class="fw-semibold">Lecture de la copie</div>
+  <div class="small text-muted">{{ c.questions|length - c.a_verifier }} réponse(s) lues avec confiance ou confirmées · {{ c.a_verifier }} à vérifier (seuil de confiance {{ c.seuil }} %)</div>
+  <div class="small text-muted">Correction : {{ c.totaux.notees }} / {{ c.questions|length }} notée(s) · {{ c.totaux.validees }} validée(s){% if c.totaux.a_revoir %} · <span class="text-warning-emphasis">{{ c.totaux.a_revoir }} à revoir</span>{% endif %}{% if c.totaux.notees %} · Note {{ 'finale' if c.totaux.validees == c.questions|length else 'provisoire' }} : <strong>{{ c.totaux.final|fr }} / {{ c.totaux.max|fr }}</strong>{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if not c.verrou and c.ia_dispo %}<form method="post" action="{{ url_for('enseignant.ia_correct_copy', code=code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}"><button class="btn btn-outline-primary" {{ 'disabled' if c.ia_en_cours }}>✦ Corriger la copie (IA)</button></form>{% endif %}
+    {% if not c.verrou and c.totaux.notees %}<form method="post" action="{{ url_for('enseignant.copy_validate_all', code=code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}"><button class="btn btn-success" data-confirm="Valider toutes les propositions fiables de cette copie ? Celles marquées « À revoir » restent à examiner.">✓ Valider les propositions fiables</button></form>{% endif %}
+    {% if c.next %}<a class="btn btn-primary" href="{{ url_for('enseignant.copy', code=c.next) }}">Copie suivante ›</a>{% else %}<a class="btn btn-outline-primary" href="{{ url_for('enseignant.exam', exam_id=c.exam_id, onglet='copies') }}">Retour aux copies</a>{% endif %}</div></div></div>
+{% if not c.verrou and c.totaux.notees %}
+<div class="modal fade" id="modal-valider-tout" tabindex="-1" aria-labelledby="modal-valider-tout-titre" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" action="{{ url_for('enseignant.copy_validate_all', code=code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="forcer" value="1"><input type="hidden" name="n" value="{{ q.n }}">
+  <div class="modal-header"><h2 class="modal-title fs-5" id="modal-valider-tout-titre">Valider toutes les réponses ?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+  <div class="modal-body">
+    <p>Toutes les réponses notées de la copie <strong>{{ code }}</strong> seront validées telles quelles, <strong>y compris celles marquées « À revoir »</strong>{% if c.totaux.a_revoir %} ({{ c.totaux.a_revoir }} actuellement){% endif %} et celles dont la lecture n'a pas été confirmée.</p>
+    <p class="mb-0 text-muted small">Les réponses non corrigées restent à traiter. Une réponse validée peut être rouverte ensuite. Cette action est inscrite au journal.</p></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-success">Oui, tout valider</button></div></form>
+</div></div></div>{% endif %}
+{% endblock %}
