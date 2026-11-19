@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% from "_macros.html" import badge, stat, header %}
+{% block title %}Mes résultats{% endblock %}
+{% block content %}
+{% call header("Mes résultats") %}{% if rows %}<a class="btn btn-outline-secondary" href="{{ url_for('etudiant.releve') }}">Relevé de notes</a>{% endif %}{% endcall %}
+<div class="row g-3 mb-4"><div class="col-md-4">{{ stat("Moyenne générale", ((rows|sum(attribute='note20') / rows|length)|round(1)|fr ~ " / 20") if rows else "—", "Ramenée sur 20, " ~ rows|length ~ " examen(s) publié(s)") }}</div>
+  <div class="col-md-4">{{ stat("Examens publiés", rows|length, ("Dernier : " ~ rows[0].titre) if rows else "") }}</div><div class="col-md-4">{{ stat("Recorrection en cours", rows|selectattr("statut","equalto","RECORRECTION")|list|length, "En attente de l'enseignant") }}</div></div>
+<div class="card"><div class="card-header">Mes examens</div><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Matière</th><th>Examen</th><th>Publié le</th><th>Note</th><th>Statut</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.matiere }}</td><td class="fw-semibold">{{ r.titre }}</td><td>{{ r.date }}</td><td class="fw-bold">{{ r.note|fr }} / {{ r.sur|fr }}</td><td>{{ badge(r.statut) }}</td>
+<td class="text-end text-nowrap"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('etudiant.detail', exam_id=r.id) }}">Voir le détail</a></td></tr>{% else %}<tr><td colspan="9" class="text-center text-muted py-4">Aucun résultat publié pour le moment.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

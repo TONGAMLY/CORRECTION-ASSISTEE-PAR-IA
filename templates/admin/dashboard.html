@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "_macros.html" import badge, stat, header %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+{% call header("Tableau de bord") %}{% if pending %}<a class="btn btn-warning" href="{{ url_for('admin.users') }}">{{ pending }} mot(s) de passe à réinitialiser</a>{% endif %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.journal') }}">Voir le journal</a>{% endcall %}
+<div class="row g-3 mb-4">{% for s in stats %}<div class="col-6 col-xl-3">{{ stat(*s) }}</div>{% endfor %}</div>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card"><div class="card-header">Dernières actions</div>
+    <table class="table mb-0"><thead><tr><th>Heure</th><th>Auteur</th><th>Action</th></tr></thead><tbody>
+    {% for h, a, t in actions %}<tr><td class="text-muted">{{ h }}</td><td>{{ a }}</td><td>{{ t }}</td></tr>{% else %}<tr><td colspan="9" class="text-center text-muted py-4">Aucune donnée.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="col-lg-5"><div class="card"><div class="card-header">État des services</div><ul class="list-group list-group-flush">
+    {% for name, st, txt in services %}<li class="list-group-item d-flex justify-content-between align-items-center">{{ name }}{% if st %}{{ badge(st) }}{% else %}<span class="text-muted small">{{ txt }}</span>{% endif %}</li>{% endfor %}</ul>
+    </div></div>
+</div>
+{% endblock %}

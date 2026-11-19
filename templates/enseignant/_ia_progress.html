@@ -1,0 +1,6 @@
+{# Suivi des travaux IA d'un examen. Variable : ia = {"correction": {...}|None, "corriges": {...}|None} #}
+{% for kind, label in [("correction", "Correction IA"), ("corriges", "Rédaction des corrigés")] %}{% set j = ia[kind] if ia else None %}
+{% if j and j.etat == 'running' %}<div class="d-flex align-items-center gap-3 mb-2 small" data-ia-job="{{ kind }}" data-etat="running"><strong>{{ label }}</strong><div class="progress flex-grow-1" style="height:6px"><div class="progress-bar" style="width:{{ (j.done * 100 / j.total)|round|int if j.total else 0 }}%"></div></div><span>{{ j.done }} / {{ j.total }}</span></div>
+{% elif j and (j.etat == 'stopped' or j.erreurs) %}<div class="alert alert-danger py-2 small" data-ia-job="{{ kind }}" data-etat="{{ j.etat }}"><strong>{{ label }} · {{ j.done }} / {{ j.total }}{% if j.etat == 'stopped' %} · interrompue{% endif %}</strong>{% if j.message %} — {{ j.message }}{% endif %}</div>{% endif %}{% endfor %}
+{% if ia and (ia.correction and ia.correction.etat == 'running' or ia.corriges and ia.corriges.etat == 'running') %}
+<script>setTimeout(function () { location.reload(); }, 5000);</script>{% endif %}

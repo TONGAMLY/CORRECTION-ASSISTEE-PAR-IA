@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% from "_macros.html" import badge, crumbs %}
+{% block title %}Publication{% endblock %}
+{% block flashes %}{# un seul bandeau d'état sur cette page : le message de l'action y est intégré #}{% endblock %}
+{% block content %}
+{% if not pub %}
+<div class="page-head"><div><h1>Publication des résultats</h1></div></div><div class="card"><div class="card-body text-center text-muted py-5">Aucun examen à publier.</div></div>
+{% else %}
+{% set exam = pub.exam %}{% set blocked = not pub.ready %}
+{{ crumbs([("Publication", None), (exam.titre, None)]) }}
+<div class="page-head"><div><h1>Publication des résultats</h1></div>
+  <div class="d-flex gap-2 align-items-center">{% if pub.choices|length > 1 %}<form method="get"><select class="form-select" name="examen" onchange="this.form.submit()" aria-label="Examen">{% for c in pub.choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == exam.id }}>{{ c.titre }}</option>{% endfor %}</select></form>{% endif %}
+  {% if pub.publie %}<span class="badge text-bg-success">Publiés le {{ exam.date_pub }}</span>
+  {% elif not (pub.job and pub.job.etat == 'running') %}<button class="btn btn-primary" form="form-pub" {{ 'disabled' if blocked }}>Publier les résultats</button>{% endif %}</div></div>
+{% set note = notice[1] if notice else '' %}
+{% if pub.job and pub.job.etat == 'running' %}<div class="d-flex align-items-center gap-3 mb-3 small"><strong>Rattachement des copies</strong><div class="progress flex-grow-1" style="height:6px"><div class="progress-bar" style="width:{{ (pub.job.done * 100 / pub.job.total)|round|int if pub.job.total else 0 }}%"></div></div><span>{{ pub.job.done }} / {{ pub.job.total }}</span></div><script>setTimeout(function () { location.reload(); }, 3000);</script>
+{% elif note and notice[0] != 'success' and not pub.publie %}<div class="alert alert-danger mb-3">{{ note }}</div>
+{% elif pub.job and pub.job.etat == 'termine' and not pub.job.ok %}<div class="alert alert-danger mb-3">{{ pub.job.message }}</div>{% endif %}
+<div class="row g-3">
+  <div class="col-lg-8 vstack gap-3">
+    <div class="card"><div class="card-header">Vérifications</div><ul class="list-group list-group-flush">
+      {% for label, ok, block in pub.checks %}<li class="list-group-item d-flex align-items-center gap-3"><span class="check {{ 'bg-success' if ok else 'bg-danger' }}">{{ '✓' if ok else '✕' }}</span><span class="{{ 'fw-bold text-danger' if not ok }}">{{ label }}</span>{% if not ok and block %}<span class="badge text-bg-danger ms-auto">Bloquant</span>{% endif %}</li>{% endfor %}</ul></div>
+    {% if pub.blocked %}<div class="card"><div class="card-header">Copies non validées ({{ pub.blocked|length }})</div><table class="table mb-0"><thead><tr><th>Copie</th><th>Motif</th><th></th></tr></thead><tbody>
+      {% for code, why, st in pub.blocked %}<tr><td class="fw-semibold mono">{{ code }}</td><td>{{ badge(st, why) }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('enseignant.identify', exam_id=exam.id) if why == 'Étudiant non identifié' else url_for('enseignant.exam', exam_id=exam.id, onglet='copies') }}">{{ 'Identifier' if why == 'Étudiant non identifié' else 'Voir' }}</a></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  </div>
+  <div class="col-lg-4"><form class="card" id="form-pub" method="post" action="{{ url_for('enseignant.publish', exam_id=exam.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="card-header">Résumé</div>
+    <input type="hidden" name="examen" value="{{ exam.id }}">
+    <ul class="list-group list-group-flush">{% for k, v in pub.resume %}<li class="list-group-item d-flex justify-content-between"><span class="text-muted">{{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}</ul>
+    </form></div>
+</div>
+{% endif %}
+{% endblock %}

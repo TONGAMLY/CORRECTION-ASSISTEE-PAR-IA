@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% from "_macros.html" import header, crumbs %}
+{% block title %}Mon profil{% endblock %}
+{% block content %}
+{{ crumbs([("Tableau de bord", url_for('auth.index')), ("Mon profil", None)]) }}
+{{ header("Mon profil") }}
+{% if forced %}<div class="small fw-semibold text-danger mb-3">Mot de passe temporaire : choisissez-en un nouveau.</div>{% endif %}
+<div class="row g-3">
+<div class="col-lg-6"><div class="card h-100"><div class="card-header fw-semibold">Informations personnelles</div><div class="card-body row g-3">
+  {% macro champ(label, value, cols='col-md-6') %}<div class="{{ cols }}"><label class="form-label">{{ label }}</label><div class="form-control h-auto bg-body-tertiary text-break">{{ value }}</div></div>{% endmacro %}
+  {{ champ('Nom', info.nom) }}{{ champ('Prénom', info.prenom) }}
+  {% if info.role == 'etudiant' %}{{ champ('Matricule', info.matricule) }}{% endif %}
+  {{ champ('Adresse e-mail', info.email, 'col-12') }}
+  {{ champ('Rôle', ROLES[info.role], 'col-12') }}
+  {% if info.role == 'enseignant' %}{% set liste = info.matieres_liste if info.matieres_liste is defined else (info.matieres.split(', ') if info.matieres else []) %}
+  <div class="col-12"><label class="form-label">Matières affectées{% if liste %} ({{ liste|length }}){% endif %}</label>
+    <div class="form-control h-auto bg-body-tertiary d-flex flex-wrap gap-2">{% for m in liste %}<span class="badge text-bg-primary fw-normal text-wrap text-start">{{ m }}</span>{% else %}<span class="text-muted">—</span>{% endfor %}</div></div>{% endif %}
+</div></div></div>
+<div class="col-lg-6"><form class="card h-100" method="post" action="{{ url_for('auth.change_password') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="card-header fw-semibold">Changer mon mot de passe</div><div class="card-body vstack gap-3">
+  <div><label class="form-label" for="ancien">Mot de passe actuel</label><input type="password" class="form-control" id="ancien" name="ancien" autocomplete="current-password" required></div>
+  <div><label class="form-label" for="nouveau">Nouveau mot de passe</label><input type="password" class="form-control" id="nouveau" name="nouveau" autocomplete="new-password" minlength="{{ config.PASSWORD_MIN_LENGTH }}" required></div>
+  <div><label class="form-label" for="confirmation">Confirmer le nouveau mot de passe</label><input type="password" class="form-control" id="confirmation" name="confirmation" autocomplete="new-password" required></div>
+  <button class="btn btn-primary">Enregistrer le nouveau mot de passe</button></div></form></div>
+</div>
+{% endblock %}

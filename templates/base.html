@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}AICIA{% endblock %} · AICIA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+{% block shell %}
+<header class="topbar">
+  <div class="d-flex align-items-center gap-3">
+    <a class="brand" title="AICIA : Assisting In Correction IA" href="{{ url_for('auth.index') }}"><span class="logo">A</span>AICIA</a>
+    <span class="role-pill">{{ ROLES[user.role] }}</span>
+  </div>
+  <div class="d-flex align-items-center gap-3">
+    <a class="small text-white text-decoration-none" href="{{ url_for('auth.profile') }}">{{ user.nom }}</a><span class="avatar">{{ user.initials }}</span>
+    <a class="logout" href="{{ url_for('auth.logout') }}">Déconnexion</a>
+  </div>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Navigation principale">
+    {% for item in nav %}
+      {% if item[1] is none %}<div class="nav-section">{{ item[0] }}</div>
+      {% else %}
+        {% set also = item[2] if item|length > 2 else () %}
+        {% set key = item[3] if item|length > 3 else none %}
+        <a class="nav-link {{ 'active' if request.endpoint == item[1] or request.endpoint in also }}" href="{{ url_for(item[1]) }}">
+          <span class="lbl">{{ item[0] }}</span>
+          {% if key and badges[key] %}<span class="badge rounded-pill text-bg-danger">{{ badges[key] }}</span>{% endif %}
+        </a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+  <main class="content">
+    {% block flashes %}{% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1090">{% for cat, m in msgs %}
+      <div class="toast align-items-center text-bg-{{ 'danger' if cat in ('danger', 'error') else 'warning' if cat == 'warning' else 'success' if cat == 'success' else 'dark' }} border-0" role="alert" data-bs-autohide="{{ 'false' if cat in ('danger', 'error', 'warning') else 'true' }}" data-bs-delay="5000">
+        <div class="d-flex"><div class="toast-body">{{ m }}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fermer"></button></div></div>{% endfor %}</div>
+    <script>document.addEventListener("DOMContentLoaded", function () { document.querySelectorAll(".toast").forEach(function (t) { new bootstrap.Toast(t).show(); }); });</script>
+    {% endif %}{% endwith %}{% endblock %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<!-- Modale de confirmation réutilisable (R11) : voir data-confirm dans app.js -->
+<div class="modal fade" id="confirmModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h6">Confirmation</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+  <div class="modal-body" id="confirmMessage"></div>
+  <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-danger" id="confirmOk">Confirmer</button></div>
+</div></div></div>
+{% endblock %}
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

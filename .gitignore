@@ -1,0 +1,17 @@
+.env
+*.db
+__pycache__/
+.pytest_cache/
+database/seed_dev.sql
+uploads/
+database/comptes_partage.sql
+
+# environnements virtuels, éditeurs, données personnelles
+.venv/
+venv/
+*.pyc
+.idea/
+.vscode/
+database/etudiants_copies_test.sql
+*.dump
+*.bak

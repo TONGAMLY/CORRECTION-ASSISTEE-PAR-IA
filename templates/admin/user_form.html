@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% from "_macros.html" import header, crumbs %}
+{% block title %}Nouvel utilisateur{% endblock %}
+{% block content %}
+{{ crumbs([("Utilisateurs", url_for('admin.users')), ("Nouvel utilisateur", None)]) }}
+{% call header("Nouvel utilisateur") %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.users') }}">Annuler</a><button class="btn btn-primary" form="fu">Créer le compte</button>{% endcall %}
+<div class="row g-3">
+<div class="col-lg-9">
+<form class="card" id="fu" method="post" action="{{ url_for('admin.user_form') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-body row g-3">
+    <div class="col-md-6"><label class="form-label" for="nom">Nom</label><input class="form-control" id="nom" name="nom" value="{{ form.get('nom', '') }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="prenom">Prénom</label><input class="form-control" id="prenom" name="prenom" value="{{ form.get('prenom', '') }}" required></div>
+    <div class="col-12"><label class="form-label" for="email">Adresse e-mail</label><input type="email" class="form-control" id="email" name="email" value="{{ form.get('email', '') }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="role">Rôle</label>
+      <select class="form-select" id="role" name="role" data-role-toggle="#matricule">{% for key, label in [('enseignant','Enseignant'),('etudiant','Étudiant'),('administrateur','Administrateur')] %}<option value="{{ key }}" {{ 'selected' if form.get('role') == key }}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label" for="matricule">Matricule</label><input class="form-control" id="matricule" name="matricule" maxlength="50" placeholder="Réservé aux étudiants" value="{{ form.get('matricule', '') }}"></div>
+    <div class="col-12"><label class="form-label" for="mot_de_passe">Mot de passe temporaire</label>
+      <div class="d-flex gap-2"><input class="form-control" id="mot_de_passe" name="mot_de_passe" autocomplete="off" minlength="{{ config.PASSWORD_MIN_LENGTH }}" required>
+      <button type="button" class="btn btn-outline-primary" data-generate-password="#mot_de_passe">Générer</button></div></div>
+    <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="actif" name="actif" {{ 'checked' if form.get('actif') }}>
+      <label class="form-check-label fw-semibold" for="actif">Compte actif</label></div></div>
+  </div>
+  <div class="card-body border-top" data-show-role="enseignant"><div class="fw-semibold mb-2">Matières affectées</div>
+    <div class="row g-2">{% for c in courses %}<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="cours_ids" value="{{ c.id }}" {{ 'checked' if c.id in chosen }}> <span class="form-check-label">{{ c.code }} – {{ c.nom }}</span></label></div>
+    {% else %}<div class="col-12 text-muted small">Aucune matière n'existe encore.</div>{% endfor %}</div></div>
+</form></div>
+</div>
+{% endblock %}
+{% block content %}
+{{ crumbs([("Utilisateurs", url_for('admin.users')), ("Nouvel utilisateur", None)]) }}
+{% call header("Nouvel utilisateur") %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.users') }}">Annuler</a><button class="btn btn-primary" form="fu">Créer le compte</button>{% endcall %}
+<div class="row g-3">
+<div class="col-lg-8">
+<form class="card" id="fu" method="post" action="{{ url_for('admin.user_form') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-body row g-3">
+    <div class="col-md-6"><label class="form-label" for="nom">Nom</label><input class="form-control" id="nom" name="nom" value="{{ form.get('nom', '') }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="prenom">Prénom</label><input class="form-control" id="prenom" name="prenom" value="{{ form.get('prenom', '') }}" required></div>
+    <div class="col-12"><label class="form-label" for="email">Adresse e-mail</label><input type="email" class="form-control" id="email" name="email" value="{{ form.get('email', '') }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="role">Rôle</label>
+      <select class="form-select" id="role" name="role" data-role-toggle="#matricule">{% for key, label in [('enseignant','Enseignant'),('etudiant','Étudiant'),('administrateur','Administrateur')] %}<option value="{{ key }}" {{ 'selected' if form.get('role') == key }}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label" for="matricule">Matricule</label><input class="form-control" id="matricule" name="matricule" maxlength="50" placeholder="Réservé aux étudiants" value="{{ form.get('matricule', '') }}"></div>
+    <div class="col-12"><label class="form-label" for="mot_de_passe">Mot de passe temporaire</label>
+      <div class="d-flex gap-2"><input class="form-control" id="mot_de_passe" name="mot_de_passe" autocomplete="off" minlength="{{ config.PASSWORD_MIN_LENGTH }}" required>
+      <button type="button" class="btn btn-outline-primary" data-generate-password="#mot_de_passe">Générer</button></div></div>
+    <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="actif" name="actif" {{ 'checked' if form.get('actif') }}>
+      <label class="form-check-label fw-semibold" for="actif">Compte actif</label></div></div>
+  </div>
+  <div class="card-body border-top" data-show-role="enseignant"><div class="fw-semibold mb-2">Matières affectées</div>
+    <div class="row g-2">{% for c in courses %}<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="cours_ids" value="{{ c.id }}" {{ 'checked' if c.id in chosen }}> <span class="form-check-label">{{ c.code }} – {{ c.nom }}</span></label></div>
+    {% else %}<div class="col-12 text-muted small">Aucune matière n'existe encore.</div>{% endfor %}</div></div>
+</form></div>
+<div class="col-lg-4"><div class="card"><div class="card-header fw-semibold">Droits par rôle</div><div class="card-body vstack gap-3">
+  <div><span class="badge text-bg-primary">Enseignant</span><div class="text-muted small mt-1">Crée des examens, importe, valide et publie</div></div>
+  <div><span class="badge text-bg-success">Étudiant</span><div class="text-muted small mt-1">Consulte ses résultats publiés, demande une recorrection</div></div>
+  <div><span class="badge text-bg-warning">Administrateur</span><div class="text-muted small mt-1">Gère comptes, matières, paramètres et journal</div></div></div></div></div>
+</div>
+{% endblock %}

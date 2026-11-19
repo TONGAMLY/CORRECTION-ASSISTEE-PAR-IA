@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "_macros.html" import header %}
+{% block title %}Mes matières{% endblock %}
+{% block content %}
+{{ header("Mes matières", "Les matières qui vous sont affectées par l'administrateur") }}
+<div class="row g-3">
+{% for s in subjects %}<div class="col-md-6 col-xl-4"><div class="card h-100"><div class="card-body">
+  <span class="badge text-bg-primary mb-2">{{ s.code }}</span><h2 class="h5">{{ s.nom }}</h2>
+  <div class="text-muted small mb-3">{{ s.examens }} examen{{ 's' if s.examens > 1 }} · {{ s.copies }} copie{{ 's' if s.copies > 1 }} · {{ s.a_valider }} à valider</div>
+  <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('enseignant.exams') }}">Voir les examens</a><a class="btn btn-sm btn-primary" href="{{ url_for('enseignant.exam_form', matiere=s.id) }}">+ Créer un examen</a></div></div></div></div>
+{% else %}<div class="col-12"><div class="card"><div class="card-body text-center text-muted py-5">Aucune matière ne vous est affectée pour le moment.</div></div></div>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "_macros.html" import header, crumbs %}
+{% block title %}Copies à valider{% endblock %}
+{% block content %}
+{% call header("Copies à valider") %}
+  {% if exam %}<form method="post" action="{{ url_for('enseignant.ia_correct_exam', exam_id=exam.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary" {{ 'disabled' if ia_en_cours }}>{{ 'Correction en cours…' if ia_en_cours else '✦ Correction IA' }}</button></form>
+  <a class="btn btn-outline-secondary" href="{{ url_for('enseignant.identify', exam_id=exam.id) }}">Identifier</a>{% endif %}
+  <a class="btn btn-outline-primary" href="{{ url_for('enseignant.import_copies', examen=exam.id if exam else None) }}">Importer des copies</a>{% endcall %}
+{% if exams %}<form class="d-flex gap-2 align-items-center mb-3" method="get"><select class="form-select w-auto" id="f-exam" name="examen" data-autosubmit><option value="">Tous les examens ({{ exams|length }})</option>{% for e in exams %}<option value="{{ e.id }}" {{ 'selected' if exam and e.id == exam.id }}>{{ e.titre }} · {{ e.matiere }}</option>{% endfor %}</select>
+  <noscript><button class="btn btn-outline-secondary">Filtrer</button></noscript></form>{% endif %}
+{% if exams %}
+<div class="card">{% include "enseignant/_copies_table.html" %}</div>{% else %}<div class="card"><div class="card-body text-center text-muted py-5">Aucune copie importée pour le moment. <a href="{{ url_for('enseignant.import_copies') }}">Importer des copies</a></div></div>{% endif %}
+{% endblock %}

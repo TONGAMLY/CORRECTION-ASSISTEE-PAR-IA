@@ -1,0 +1,33 @@
+{# Composants réutilisables. Usage : {% from "_macros.html" import badge, stat, header, crumbs, pager, progress, post_form %} #}
+{% macro badge(code, label=None) -%}
+  {%- set s = STATUS.get(code, (code, 'secondary')) -%}
+  <span class="badge badge-soft bg-{{ s[1] }}-subtle text-{{ s[1] }}-emphasis">{{ label or s[0] }}</span>
+{%- endmacro %}
+
+{% macro stat(label, value, sub='', tone='') -%}
+  <div class="card h-100"><div class="card-body"><div class="stat-label">{{ label }}</div><div class="stat-value {{ tone }}">{{ value }}</div></div></div>
+{%- endmacro %}
+
+{# En-tête de page ; les boutons d'action se mettent dans {% call header(...) %}...{% endcall %} #}
+{% macro header(title, sub='') -%}
+  <div class="page-head"><div><h1>{{ title }}</h1></div>
+  <div class="d-flex gap-2 flex-wrap">{% if caller is defined %}{{ caller() }}{% endif %}</div></div>
+{%- endmacro %}
+
+{% macro crumbs(items) -%}
+  <nav class="crumbs" aria-label="Fil d'Ariane">{% for label, href in items %}{% if href %}<a href="{{ href }}">{{ label }}</a> <span class="text-muted">/</span> {% else %}<span class="text-muted">{{ label }}</span>{% endif %}{% endfor %}</nav>
+{%- endmacro %}
+
+{% macro progress(pct, tone='primary') -%}
+  <div class="progress" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar bg-{{ tone }}" style="width:{{ pct }}%"></div></div>
+{%- endmacro %}
+
+{% macro pager(start, end, total, label) -%}
+  <div class="d-flex justify-content-between align-items-center p-3 small text-muted">
+    <span>Affichage de {{ start }} à {{ end }} sur {{ total }} {{ label }}</span>
+    <ul class="pagination pagination-sm mb-0"><li class="page-item disabled"><a class="page-link" href="#">Précédent</a></li><li class="page-item active"><a class="page-link" href="#">1</a></li><li class="page-item"><a class="page-link" href="#">2</a></li><li class="page-item"><a class="page-link" href="#">3</a></li><li class="page-item"><a class="page-link" href="#">Suivant</a></li></ul>
+  </div>
+{%- endmacro %}
+
+{# Bouton de formulaire POST vers le point d'entrée « action » du blueprint courant #}
+{% macro action_url(bp, name) -%}{{ url_for(bp ~ '.action', name=name) }}{%- endmacro %}

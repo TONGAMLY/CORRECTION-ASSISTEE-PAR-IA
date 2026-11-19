@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% from "_macros.html" import header %}
+{% block title %}Paramètres{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('admin.settings') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% call header("Paramètres") %}<button type="reset" class="btn btn-outline-secondary">Réinitialiser</button><button class="btn btn-primary">Enregistrer</button>{% endcall %}
+<div class="vstack gap-3">
+<div class="card"><div class="card-header">Lecture du texte (OCR)</div><div class="card-body">
+  <label class="form-label">Seuil de confiance OCR <strong id="seuilVal">{{ s.seuil }} %</strong></label>
+  <input type="range" class="form-range" min="0" max="100" value="{{ s.seuil }}" name="seuil_confiance_ocr" oninput="seuilVal.textContent=this.value+' %'">
+  <div class="row g-3"><div class="col-md-6"><label class="form-label">Moteur principal</label><select class="form-select" name="moteur">{% for m in s.moteurs %}<option value="{{ m }}" {{ 'selected' if m == s.moteur }}>{{ m }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label">Moteur de secours</label><select class="form-select" name="secours">{% for m in s.moteurs + ("aucun",) %}<option value="{{ m }}" {{ 'selected' if m == s.secours }}>{{ m }}</option>{% endfor %}</select></div></div></div></div>
+<div class="card"><div class="card-header">Fichiers importés</div><div class="card-body"><div class="row g-3">
+  <div class="col-md-4"><label class="form-label">Extensions autorisées</label><div>{% for e in s.ext %}<span class="badge text-bg-light border me-1">{{ e }}</span>{% endfor %}</div></div>
+  <div class="col-md-4"><label class="form-label">Taille maximale par fichier (Mo)</label><input type="number" class="form-control" name="taille" value="{{ s.taille }}" min="1"></div>
+  <div class="col-md-4"><label class="form-label">Copies maximum par lot</label><input type="number" class="form-control" name="lot" value="{{ s.lot }}" min="1"></div></div></div></div>
+<div class="card"><div class="card-header">Correction par IA</div><div class="card-body"><div class="row g-3">
+  <div class="col-md-4"><label class="form-label">Modèle utilisé</label><input class="form-control" name="modele" value="{{ s.modele }}" placeholder="ex. qwen/qwen3.8-27b" maxlength="120"></div>
+  <div class="col-md-4"><label class="form-label">Version du prompt</label><input class="form-control" value="{{ s.prompt }}" name="prompt"></div>
+  <div class="col-md-4"><label class="form-label">Réessais maximum (R5)</label><input type="number" class="form-control" name="retries" value="{{ s.retries }}" min="0" max="5"></div></div>
+</div></div>
+<div class="card"><div class="card-header">Confidentialité et conservation</div><div class="card-body">
+  <label class="form-label">Durée de conservation des copies (mois)</label><input type="number" class="form-control mb-3" style="max-width:200px" name="conservation" value="{{ s.conservation }}" min="1">
+  <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="informer" id="informer" {{ 'checked' if s.informer }}><label class="form-check-label" for="informer">Informer que le texte est envoyé à une IA externe</label></div>
+</div></div>
+</div></form>
+{% endblock %}
