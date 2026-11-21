@@ -1,4 +1,4 @@
 {% extends "base.html" %}
 {% block shell %}
-<div class="auth-wrap text-center"><div class="logo mx-auto">C</div><h1 class="display-4 fw-bold mt-3">{{ code }}</h1><p class="text-muted">{{ msg }}</p><a class="btn btn-primary" href="{{ url_for('auth.index') }}">Retour à l'accueil</a></div>
+<div class="auth-wrap text-center"><img class="auth-logo" src="{{ asset('img/aicia-logo.png') }}" alt="AICIA" width="190" height="52"><h1 class="display-4 fw-bold mt-3">{{ code }}</h1><p class="text-muted">{{ msg }}</p><a class="btn btn-primary" href="{{ url_for('auth.index') }}">Retour à l'accueil</a></div>
 {% endblock %}

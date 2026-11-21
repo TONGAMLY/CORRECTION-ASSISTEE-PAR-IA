@@ -30,7 +30,7 @@ def _profile(mask, x0, y0, x1, y1, axis):
     if c.width < 1 or c.height < 1:
         return [], box
     r = c.resize((1, c.height), Image.BOX) if axis == "y" else c.resize((c.width, 1), Image.BOX)
-    return [v / 255 for v in r.getdata()], box
+    return [v / 255 for v in getattr(r, "get_flattened_data", r.getdata)()], box
 
 
 def _extent(vals, lo, thr):
@@ -151,3 +151,60 @@ def refine_zone(img, zone):
         return zone
     m = ink_mask(img)
     return (snap(m, zone) if ink_share(m, zone) >= 0.3 else None) or zone
+
+
+# ───────────── Contrôles de plausibilité et recalage de l'ensemble des réponses d'une copie ─────────────
+H_MAX = 750                      # une réponse haute de plus de 75 % de la page est presque sûrement une zone fausse
+H_MIN, W_MIN = 8, 40             # zone plus petite : bruit, pas une réponse (‰)
+
+
+def borner(zone):
+    """Zone ramenée dans la page (0..1000 ‰) ; None si elle est inexploitable (absente, non numérique, dégénérée)."""
+    try:
+        x, y, w, h = (float(v) for v in zone)
+    except (TypeError, ValueError):
+        return None
+    x0, y0, x1, y1 = max(0.0, x), max(0.0, y), min(1000.0, x + w), min(1000.0, y + h)
+    if x1 - x0 < 1 or y1 - y0 < 1:
+        return None
+    return int(x0), int(y0), max(1, int(x1 - x0)), max(1, int(y1 - y0))
+
+
+def plausible(zone):
+    z = borner(zone)
+    return z is not None and z[3] <= H_MAX and z[3] >= H_MIN and z[2] >= W_MIN
+
+
+def degager_chevauchements(reponses):
+    """Deux réponses d'une même page ne se recouvrent pas verticalement : la zone du haut s'arrête où celle du bas commence.
+    reponses : dict/liste de {"page","zone"} (modifiées en place). Sans effet si les zones se côtoient normalement."""
+    items = list(reponses.values()) if isinstance(reponses, dict) else list(reponses)
+    for p in {r.get("page") for r in items}:
+        zs = sorted((r for r in items if r.get("page") == p and r.get("zone")), key=lambda r: (r["zone"][1], r["zone"][0]))
+        for a, b in zip(zs, zs[1:]):
+            xa, ya, wa, ha = a["zone"]
+            xb, yb = b["zone"][0], b["zone"][1]
+            chevauche_x = xa < xb + b["zone"][2] and xb < xa + wa
+            if chevauche_x and ya + ha > yb + 2 and yb - ya >= H_MIN:
+                a["zone"] = (xa, ya, wa, max(1, yb - ya))
+    return reponses
+
+
+def refine_answers(found, images):
+    """found : {numero: {"page","texte","zone"}} (chemin Gemini, une boîte par réponse) ; images : pages (PIL).
+    1. zone aberrante (hors page, trop grande, minuscule) -> écartée ; 2. recalage sur l'encre ; 3. zone posée sur du blanc ou écartée
+    -> retrouvée d'après les lignes d'écriture situées entre les réponses voisines ; 4. chevauchements levés. Modifie `found` en place."""
+    blocs = [found[n] for n in sorted(found)]
+    for b in blocs:
+        z = b.get("zone")
+        b["zone"] = borner(z) if plausible(z) else None
+        if b.get("page") is None or not (1 <= b["page"] <= len(images)):
+            b["zone"] = None
+    sur_page = [b for b in blocs if b.get("page") and 1 <= b["page"] <= len(images)]
+    if sur_page:
+        refine_blocks(sur_page, images)
+    for b in blocs:
+        if b.get("zone") and not plausible(b["zone"]):
+            b["zone"] = None
+    degager_chevauchements(blocs)
+    return found

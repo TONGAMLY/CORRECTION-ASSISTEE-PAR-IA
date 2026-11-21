@@ -14,7 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import db
 from models import copie, correction, examen, utilisateur
-from services import ia_llm, ia_service, journal_service, lecture_service, question_service
+from services import constants, ia_llm, ia_service, journal_service, lecture_service, question_service
 
 SIGNATURES = {"PDF": (b"%PDF-",), "PNG": (b"\x89PNG\r\n\x1a\n",), "JPG": (b"\xff\xd8\xff",)}
 EXT_TYPE = {"pdf": "PDF", "png": "PNG", "jpg": "JPG", "jpeg": "JPG"}
@@ -317,7 +317,7 @@ def get_copy(code, teacher_id):
     totaux = {"ia": sum(n["total_ia"] for n in notees), "final": sum(n["total"] for n in notees), "max": sum(q["pts"] for q in qs),
               "notees": len(notees), "validees": sum(1 for q in qs if q["corr_statut"] == "VALIDEE"), "a_revoir": sum(1 for q in qs if q["corr_statut"] == "A_REVOIR")}
     return {"anonyme": bool(ex.anonyme), "pages": len(pages), "totaux": totaux, "ia_dispo": ia_llm.disponible(),
-            "verrou": c.statut == "PUBLIE" or ex.statut == "PUBLIE",
+            "verrou": constants.copie_verrouillee(c.statut, ex.statut),
             "identifiee": bool(c.etudiant_id) or copie.correspondance(c.id) is not None,
             "etudiant": None if ex.anonyme or not c.etudiant_id else _student_name(c.etudiant_id),
             "mode_ident": c.mode_identification,
@@ -352,7 +352,7 @@ def save_text(teacher_id, code, question_id, texte):
     if c is None:
         return False, "Copie introuvable."
     ex = examen.get_owned(c.examen_id, teacher_id)
-    if ex.statut == "PUBLIE":
+    if constants.copie_verrouillee(c.statut, ex.statut):
         return False, "Résultats publiés : la copie n'est plus modifiable."
     r = lecture.get_reponse(c.id, question_id)
     if r is None:
@@ -376,6 +376,51 @@ def save_text(teacher_id, code, question_id, texte):
         return False, "Enregistrement impossible."
     journal_service.log(teacher_id, "TEXTE_OCR_CORRIGE", "reponse_etudiant", r.id, apres=code)
     return True, "Texte enregistré."
+
+
+def _reponse_modifiable(teacher_id, code, question_id):
+    """-> (copie, réponse, message d'erreur). Refuse si la copie est inconnue ou les résultats publiés."""
+    from models import lecture
+    c = copie.by_code(code, teacher_id)
+    if c is None:
+        return None, None, "Copie introuvable."
+    if constants.copie_verrouillee(c.statut, examen.get_owned(c.examen_id, teacher_id).statut):
+        return None, None, "Résultats publiés : la copie n'est plus modifiable."
+    r = lecture.get_reponse(c.id, question_id)
+    return c, r, ("" if r else "Réponse introuvable.")
+
+
+def save_zone(teacher_id, code, question_id, page, zone, recaler=False):
+    """Enregistre la zone de la réponse (dessinée à la main par l'enseignant) : page + (x, y, largeur, hauteur) en millièmes.
+    zone=None efface la zone. `recaler` : resserre la zone sur l'écriture visible. -> (ok, message)"""
+    from services import zone_fix
+    c, r, err = _reponse_modifiable(teacher_id, code, question_id)
+    if err:
+        return False, err
+    if zone is None:
+        r.page_id = r.zone_x = r.zone_y = r.zone_largeur = r.zone_hauteur = None
+        msg = "Zone effacée."
+    else:
+        p = copie.get_page(c.id, page) if page else None
+        z = zone_fix.borner(zone)
+        if p is None or z is None or z[2] < 10 or z[3] < 5:
+            return False, "Zone invalide : tracez un rectangle sur la page de la copie."
+        if recaler:
+            try:
+                from PIL import Image
+                with Image.open(lecture_service._root() / p.image_chemin) as im:
+                    z = zone_fix.refine_zone(im.convert("RGB"), z)
+            except (ImportError, OSError):
+                pass                                          # image absente : on garde le tracé tel quel
+        r.page_id, (r.zone_x, r.zone_y, r.zone_largeur, r.zone_hauteur) = p.id, z
+        msg = "Zone enregistrée."
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        return False, "Enregistrement impossible."
+    journal_service.log(teacher_id, "ZONE_REPONSE_MODIFIEE", "reponse_etudiant", r.id, apres=code)
+    return True, msg
 
 
 def delete_copy(teacher_id, code):

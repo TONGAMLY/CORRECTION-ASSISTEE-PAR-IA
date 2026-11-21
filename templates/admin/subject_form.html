@@ -3,22 +3,6 @@
 {% block content %}
 {{ crumbs([("Matières et types", url_for('admin.subjects')), ("Modifier la matière" if edit else "Nouvelle matière", None)]) }}
 {% call header("Modifier la matière" if edit else "Nouvelle matière") %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.subjects') }}">Annuler</a><button class="btn btn-primary" form="fs">{{ 'Enregistrer' if edit else 'Créer' }}</button>{% endcall %}
-<div class="row g-3"><div class="col-lg-9">
-<form class="card" id="fs" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="card-body row g-3">
-    <div class="col-md-4"><label class="form-label" for="code">Code</label><input class="form-control" id="code" name="code" maxlength="50" value="{{ subject.code or '' }}" required></div>
-    <div class="col-md-8"><label class="form-label" for="intitule">Intitulé</label><input class="form-control" id="intitule" name="intitule" maxlength="255" value="{{ subject.nom or '' }}" required></div>
-    <div class="col-md-4"><label class="form-label" for="annee">Année académique</label><select class="form-select" id="annee" name="annee">{% for y in years %}<option {{ 'selected' if y == subject.annee }}>{{ y }}</option>{% endfor %}</select></div>
-  </div>
-  <div class="card-body border-top"><div class="fw-semibold mb-2">Enseignants affectés</div>
-    <div class="row g-2">{% for t in teachers %}<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="teacher_ids" value="{{ t.id }}" {{ 'checked' if t.id in subject.teacher_ids }}> <span class="form-check-label">{{ t.nom }}</span></label></div>
-    {% else %}<div class="col-12 text-muted small">Aucun enseignant actif.</div>{% endfor %}</div></div>
-</form></div>
-</div>
-{% endblock %}
-{% block content %}
-{{ crumbs([("Matières et types", url_for('admin.subjects')), ("Modifier la matière" if edit else "Nouvelle matière", None)]) }}
-{% call header("Modifier la matière" if edit else "Nouvelle matière") %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.subjects') }}">Annuler</a><button class="btn btn-primary" form="fs">{{ 'Enregistrer' if edit else 'Créer' }}</button>{% endcall %}
 <div class="row g-3"><div class="col-lg-8">
 <form class="card" id="fs" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="card-body row g-3">

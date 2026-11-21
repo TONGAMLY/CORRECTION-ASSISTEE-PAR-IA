@@ -16,6 +16,7 @@ import urllib.request
 
 from flask import current_app
 
+from services import maths
 from services.ocr_service import OcrError
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -66,7 +67,7 @@ def prompt_reponses(questions):
         "« Partie B »…), puis les questions de chacun : ne confonds JAMAIS la question 1 d'un exercice avec la question 1 "
         "d'un autre, et ne mélange jamais les réponses de deux exercices. L'étudiant peut numéroter autrement que l'énoncé "
         "(ex. « A1 », « B 1.1 », « Ex 2 - 1) ») : rattache chaque réponse à la bonne question d'après l'exercice, son "
-        "contenu et sa position. Passage illisible ou incertain : écris [?]. Pas de réponse pour une question : texte vide, "
+        "contenu et sa position. " + maths.REGLE_FORMULES + "Passage illisible ou incertain : écris [?]. Pas de réponse pour une question : texte vide, "
         "confiance 0, page 1, box_2d [0,0,0,0]. N'inclus ni le nom ni le matricule de l'étudiant.\n"
         "Champs : numero = l'identifiant [id N] de la question (un entier, PAS le numéro écrit par l'étudiant) ; texte ; "
         "confiance = entier 0-100 (lisibilité et certitude de ta lecture) ; page = numéro de la page (à partir de 1) où "
@@ -192,7 +193,7 @@ def parse_answers(data, expected, nb_pages):
     for item in data.get("reponses", []) if isinstance(data, dict) else []:
         try:
             n = int(item["numero"])
-            texte = str(item["texte"]).strip()
+            texte = maths.normaliser(str(item["texte"])).strip()
             if n not in expected or n in out or not texte:
                 continue
             conf = max(0, min(100, int(item.get("confiance", 50))))

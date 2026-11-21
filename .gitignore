@@ -15,3 +15,11 @@ venv/
 database/etudiants_copies_test.sql
 *.dump
 *.bak
+
+# doublon supprimé
+/correctia/
+
+# Jeux d evaluation reels (donnees d etudiants anonymisees) : jamais sur GitHub
+/evaluation/jeux_prives/*
+!/evaluation/jeux_prives/.gitkeep
+/evaluation/resultats/*.json

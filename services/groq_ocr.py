@@ -20,7 +20,7 @@ import urllib.request
 
 from flask import current_app
 
-from services import copy_marks, gemini_ocr, zone_fix
+from services import copy_marks, gemini_ocr, maths, prompt_safety, zone_fix
 from services.ocr_service import OcrError
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -203,7 +203,7 @@ def _extract_json(text):
     raise OcrError("Groq n'a pas renvoyé de réponse exploitable (JSON attendu) : relancez la lecture.")
 
 
-def _chat(model, content, max_tokens=None):
+def _chat(model, content, max_tokens=None, system=None):
     """Un appel de discussion ; renvoie le JSON de la réponse. Isolé pour être remplacé dans les tests.
     Si le modèle est introuvable pour la clé, on essaie FALLBACK_MODELS (GROQ_FALLBACK=0 pour désactiver) et on retient celui
     qui répond. Si Groq refuse reasoning_effort ou response_format pour ce modèle, on réessaie sans."""
@@ -213,8 +213,9 @@ def _chat(model, content, max_tokens=None):
     first = _good_model.get(model, model)
     candidates = [first] + ([m for m in (model,) + FALLBACK_MODELS if m != first] if cfg.get("GROQ_FALLBACK", True) else [])
     tried, last = [], None
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": content}]
     for m in candidates:
-        payload = {"model": m, "messages": [{"role": "user", "content": content}], "temperature": 0,
+        payload = {"model": m, "messages": messages, "temperature": 0,
                    "max_completion_tokens": max_tokens or cfg.get("GROQ_MAX_TOKENS", 2048), "response_format": {"type": "json_object"}}
         if cfg.get("GROQ_REASONING_EFFORT"):
             payload["reasoning_effort"] = cfg["GROQ_REASONING_EFFORT"]
@@ -274,7 +275,7 @@ def prompt_transcription(first_page, last_page):
         f"Ce sont {pages} d'une copie d'examen écrite à la main, en français (mots anglais, code et formules possibles). "
         "Transcris FIDÈLEMENT tout le texte manuscrit, dans l'ordre de lecture, en BLOCS : une ligne ou un court paragraphe "
         "cohérent (une réponse longue = plusieurs blocs). Ne corrige ni l'orthographe ni les erreurs, n'ajoute rien, ne résous "
-        "rien. Écris les formules en texte linéaire (x^2, 1/2, racine(3), somme sur k). Passage illisible ou incertain : [?]. "
+        "rien. " + maths.REGLE_FORMULES + "Passage illisible ou incertain : [?]. "
         "N'omets AUCUNE ligne, même courte, barrée ou en bas de page, et n'oublie aucun numéro de question. "
         "N'inclus ni le nom, ni le prénom, ni le matricule de l'étudiant. Les titres « Exercice N » et les numéros de question "
         "(« 1. », « 2) », « Q3 ») font partie du texte : garde-les au début du bloc concerné. "
@@ -286,10 +287,10 @@ def prompt_transcription(first_page, last_page):
 
 
 def prompt_rattachement(questions, blocks):
-    liste = "\n".join(f"[b{i}] (page {b['page']}) {b['texte'][:700]}" for i, b in enumerate(blocks))
+    liste = prompt_safety.bloc("blocs", "\n".join(f"[b{i}] (page {b['page']}) {b['texte'][:700]}" for i, b in enumerate(blocks)))
     return (
         "Voici la structure d'un examen. Il est découpé en EXERCICES et la numérotation des questions REPART À 1 dans chaque "
-        "exercice :\n" + gemini_ocr._structure_text(questions) + "\n\n"
+        "exercice :\n" + prompt_safety.bloc("questions", gemini_ocr._structure_text(questions)) + "\n\n"
         "Voici la transcription de la copie d'un étudiant, en blocs numérotés dans l'ordre de lecture :\n" + liste + "\n\n"
         "Pour CHAQUE question de l'examen, indique les numéros des blocs qui contiennent la réponse de l'étudiant. Repère d'abord "
         "les exercices (« Exercice 2 », « Partie B »…) puis les questions de chacun ; ne confonds JAMAIS la question 1 d'un "
@@ -325,7 +326,7 @@ def parse_blocks(data, first_page, last_page, size=None):
     out = []
     for item in data.get("blocs", []) if isinstance(data, dict) else []:
         try:
-            texte = str(item["texte"]).strip()
+            texte = maths.normaliser(str(item["texte"])).strip()
             page = int(item.get("page", first_page))
             conf = max(0, min(100, int(float(item.get("confiance", 50)))))
         except (KeyError, TypeError, ValueError, AttributeError):
@@ -388,7 +389,7 @@ def read_identity(header_img):
     url, _ = _data_url(header_img)
     content = [{"type": "text", "text": gemini_ocr.PROMPT_IDENTITE + ' Réponds UNIQUEMENT par un objet JSON {"nom":"","prenom":"","matricule":""}.'},
                {"type": "image_url", "image_url": {"url": url}}]
-    return gemini_ocr.parse_identity(_chat(current_app.config["GROQ_MODEL"], content))
+    return gemini_ocr.parse_identity(_chat(current_app.config["GROQ_MODEL"], content, system=prompt_safety.SYSTEM_DONNEES))
 
 
 def read_copy(images, questions):
@@ -413,7 +414,7 @@ def read_copy(images, questions):
     def lire(job):
         content, first, last, size = job
         with app.app_context():
-            return parse_blocks(_chat(model, content, cfg.get("GROQ_OCR_MAX_TOKENS", 2500)), first, last, size)
+            return parse_blocks(_chat(model, content, cfg.get("GROQ_OCR_MAX_TOKENS", 2500), system=prompt_safety.SYSTEM_DONNEES), first, last, size)
 
     workers = max(1, min(cfg.get("GROQ_PARALLEL", 3), len(jobs)))
     if workers == 1:
@@ -431,7 +432,7 @@ def read_copy(images, questions):
     except Exception:                                   # noqa: BLE001 — le recalage est un confort : on garde les zones du modèle
         pass
     expected = {item[0] for item in questions}
-    data = _chat(cfg.get("GROQ_TEXT_MODEL") or model, prompt_rattachement(questions, blocks))      # texte seul : contenu = chaîne
+    data = _chat(cfg.get("GROQ_TEXT_MODEL") or model, prompt_rattachement(questions, blocks), system=prompt_safety.SYSTEM_DONNEES)      # texte seul : contenu = chaîne
     by_ai = parse_assignment(data, len(blocks), expected)
     final = copy_marks.merge_assignment(by_ai, copy_marks.marker_assignment(questions, blocks), len(blocks), expected)
     answers = build_answers(blocks, final)
@@ -453,7 +454,7 @@ def prompt_recherche(missing):
                       + (f" de l'exercice {it[3]}" if len(it) > 3 and it[3] is not None else "") + f" : {(it[1] or '')[:250]}" for it in missing)
     return (
         "Page d'une copie d'examen écrite à la main, en français. L'étudiant a peut-être répondu aux questions suivantes, "
-        "numérotées à sa façon (« 2) », « 2. », « Q2 », « 2a »…) :\n" + liste + "\n\n"
+        "numérotées à sa façon (« 2) », « 2. », « Q2 », « 2a »…) :\n" + prompt_safety.bloc("questions", liste) + "\n\n"
         "Pour chacune, cherche sa réponse SUR CETTE PAGE (elle commence par son numéro et dure jusqu'au numéro suivant) et "
         "transcris-la fidèlement, sans corriger ni compléter. Si la réponse n'est pas sur cette page, n'inclus pas la question. "
         "N'invente rien. Passage incertain : [?]. "
@@ -470,14 +471,14 @@ def _recheck(model, images, missing):
     prompt = prompt_recherche(missing)
 
     def page(k):
-        url, size = _data_url(images[k])
-        content = [{"type": "text", "text": f"Page {k + 1} :"}, {"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": prompt}]
-        with app.app_context():
-            data = _chat(model, content, cfg.get("GROQ_OCR_MAX_TOKENS", 2500))
+        with app.app_context():                     # thread de travail : _data_url et _chat lisent la configuration de l'application
+            url, size = _data_url(images[k])
+            content = [{"type": "text", "text": f"Page {k + 1} :"}, {"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": prompt}]
+            data = _chat(model, content, cfg.get("GROQ_OCR_MAX_TOKENS", 2500), system=prompt_safety.SYSTEM_DONNEES)
         out = []
         for it in data.get("reponses", []) if isinstance(data, dict) else []:
             try:
-                qid, texte = int(it["id"]), str(it["texte"]).strip()
+                qid, texte = int(it["id"]), maths.normaliser(str(it["texte"])).strip()
                 conf = max(0, min(60, int(float(it.get("confiance", 50)))))
             except (KeyError, TypeError, ValueError, AttributeError):
                 continue

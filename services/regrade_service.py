@@ -16,7 +16,7 @@ def _question_label(q):
 
 def _row(r, anonyme_ids):
     d, c, ex, q, etu = r
-    return {"id": d.id, "statut": d.statut, "copie": c.identifiant_anonyme, "examen": ex.titre, "examen_id": ex.id,
+    return {"id": d.id, "statut": d.statut, "copie": c.identifiant_anonyme, "q": q.numero if q else None, "examen": ex.titre, "examen_id": ex.id,
             "question": _question_label(q) if q else "Copie entière",
             "etudiant": "Masqué" if ex.anonyme else f"{etu.nom} {etu.prenom}",
             "motif": d.motif, "reponse": d.reponse_enseignant or "", "date": dates.relative(d.date_demande),

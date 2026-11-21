@@ -259,7 +259,7 @@ def test_pdf_with_native_text_is_read():
     with app.app_context():
         pages = ocr_service.read_pdf(f.name)
     os.unlink(f.name)
-    qs = subject_parser.parse(pages)
+    qs = _flat(subject_parser.parse(pages))      # parse() renvoie des exercices
     assert pages[0]["source"] == "TEXTE" and qs[0]["pts"] == 3.0
 
 
@@ -281,6 +281,6 @@ def test_exam_complete_only_when_everything_is_filled_and_import_is_blocked_othe
     c.post(f"/enseignant/examens/{ex}/questions/{qid}", data={"enonce": "Définir X", "type": "Ouverte", "attendu": "X est ...", "cles": "a, b", "consignes": ""})
     assert complet() == {"complet": True, "problemes": []}
     html = c.get(f"/enseignant/examens/{ex}?onglet=questions").get_data(as_text=True)
-    assert "Examen complet" in html and "X est ..." in html
+    assert "Complète" in html and "X est ..." in html
     c.post(f"/enseignant/examens/{ex}/questions/{qid}/criteres", data={"libelle": "Bonus", "points": "1", "n": 1})
     assert "total du barème" in " ".join(complet()["problemes"]).lower()   # 21 ≠ 20

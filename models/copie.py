@@ -201,3 +201,13 @@ def files_of_copie(copie_id):
 def count_by_status():
     """{statut: nombre} pour toutes les copies."""
     return dict(get_session().execute(select(Copie.statut, func.count(Copie.id)).group_by(Copie.statut)).all())
+
+
+def a_purger(avant, publiees_seulement=True):
+    """Copies dont la date de référence (publication, sinon import) est antérieure à `avant`. Par défaut seulement celles d'un examen PUBLIÉ :
+    une copie d'un examen en cours de correction ne doit jamais disparaître parce qu'elle est ancienne."""
+    ref = func.coalesce(Copie.date_publication, Copie.date_import)
+    stmt = select(Copie).join(Examen, Examen.id == Copie.examen_id).where(ref < avant)
+    if publiees_seulement:
+        stmt = stmt.where(Examen.statut == "PUBLIE")
+    return list(get_session().scalars(stmt.order_by(Copie.id)))

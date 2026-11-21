@@ -49,6 +49,24 @@ def notes_of(reponse_id):
     return {n.critere_id: n for n in get_session().scalars(select(NoteCritere).where(NoteCritere.reponse_id == reponse_id))}
 
 
+def corrections_validees(question_id, exclure_reponse_id=None):
+    """Réponses DÉJÀ VALIDÉES par l'enseignant pour cette question : [(texte, [(critere_id, points_finaux, commentaire)])].
+    Aucune donnée d'identité n'est lue ici : ni copie, ni étudiant, seulement le texte de la réponse et les notes."""
+    s = get_session()
+    stmt = select(ReponseEtudiant).where(ReponseEtudiant.question_id == question_id, ReponseEtudiant.statut_correction == "VALIDEE")
+    if exclure_reponse_id is not None:
+        stmt = stmt.where(ReponseEtudiant.id != exclure_reponse_id)
+    nb_criteres = len(criteres_of(question_id))
+    out = []
+    for r in s.scalars(stmt.order_by(ReponseEtudiant.id)):
+        texte = (r.texte_corrige if r.texte_corrige is not None else r.texte_ocr_original or "").strip()
+        notes = [(n.critere_id, n.points_finaux, (n.commentaire_enseignant or n.commentaire_ia or "").strip())
+                 for n in notes_of(r.id).values() if n.points_finaux is not None]
+        if texte and nb_criteres and len(notes) == nb_criteres:
+            out.append((texte, notes))
+    return out
+
+
 def clear_evaluations(reponse_id):
     """Repart de zéro pour une réponse (UNIQUE(reponse_id, tentative))."""
     from sqlalchemy import delete, update

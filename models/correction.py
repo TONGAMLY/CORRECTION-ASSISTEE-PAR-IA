@@ -270,12 +270,18 @@ def delete_grades(copie_id):
     s.execute(delete(EvaluationIA).where(EvaluationIA.reponse_id.in_(reponses)))
 
 
+def rapports_de_copie(copie_id):
+    """Chemins des rapports PDF/Excel générés pour cette copie (à supprimer du disque avec elle)."""
+    return [p for p in get_session().scalars(select(RapportCorrection.chemin_fichier).where(RapportCorrection.copie_id == copie_id)) if p]
+
+
 def delete_copie_data(copie_id):
     """Supprime UNE copie et ce qui en dépend (recorrections, notes, réponses, pages, correspondance anonyme)."""
     from models.copie import CorrespondanceAnonyme, PageCopie
     s = get_session()
     reponses = select(ReponseEtudiant.id).where(ReponseEtudiant.copie_id == copie_id)
     s.execute(delete(DemandeRecorrection).where(DemandeRecorrection.copie_id == copie_id))
+    s.execute(delete(RapportCorrection).where(RapportCorrection.copie_id == copie_id))
     notes = select(NoteCritere.id).where(NoteCritere.reponse_id.in_(reponses))
     s.execute(delete(VersionNote).where(VersionNote.note_critere_id.in_(notes)))
     s.execute(delete(NoteCritere).where(NoteCritere.reponse_id.in_(reponses)))
@@ -290,7 +296,9 @@ def delete_exam_data(exam_id):
     """Supprime TOUT ce qui dépend de l'examen, dans l'ordre imposé par les clés étrangères.
     Les réponses, notes et pages des copies partent avec elles (ON DELETE CASCADE côté MySQL)."""
     from models.copie import LotImport
+    from models.travail import TravailIA
     s = get_session()
+    s.execute(delete(TravailIA).where(TravailIA.examen_id == exam_id))
     copies = select(Copie.id).where(Copie.examen_id == exam_id)
     reponses = select(ReponseEtudiant.id).where(ReponseEtudiant.copie_id.in_(copies))
     s.execute(delete(DemandeRecorrection).where(DemandeRecorrection.copie_id.in_(copies)))

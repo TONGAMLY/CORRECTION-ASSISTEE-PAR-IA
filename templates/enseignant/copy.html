@@ -11,12 +11,27 @@
     {% if c.prev %}<a class="btn btn-outline-secondary" href="{{ url_for('enseignant.copy', code=c.prev) }}" title="Copie précédente">‹</a>{% endif %}
     {% if c.next %}<a class="btn btn-primary" href="{{ url_for('enseignant.copy', code=c.next) }}">Suivante ›</a>{% else %}<a class="btn btn-outline-primary" href="{{ url_for('enseignant.exam', exam_id=c.exam_id, onglet='copies') }}">Retour aux copies</a>{% endif %}</div></div>
 {% if c.message %}<div class="alert alert-danger py-2 small">{{ c.message }}</div>{% endif %}
+{% if c.statut == 'EN_RECORRECTION' %}<div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+  <div><strong>Recorrection en cours.</strong> Rouvrez une réponse (« Rouvrir pour modifier »), changez les points, puis validez-la. L'étudiant voit la note actuelle jusqu'à la fin de la recorrection.</div>
+  <form method="post" action="{{ url_for('enseignant.copy_finish_regrade', code=code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}">
+    <button class="btn btn-sm btn-success" data-confirm="Terminer la recorrection ? La note à jour sera visible par l'étudiant. Toutes les réponses doivent être validées.">✓ Terminer la recorrection</button></form></div>{% endif %}
 {% if c.ia_en_cours %}<script>setTimeout(function () { location.reload(); }, 6000);</script>{% endif %}
 <div class="row g-3">
   <div class="col-xl-5"><div class="card h-100"><div class="card-header">Page {{ page }} / {{ c.pages }}</div><div class="card-body">
-    <div class="position-relative border rounded overflow-hidden" id="scan-box">
-      <img src="{{ url_for('enseignant.copy_page', code=code, numero=page) }}" alt="Page {{ page }} de la copie {{ code }}" class="img-fluid d-block w-100" id="scan-img">
-      {% if q.zone and q.page == page %}<div class="position-absolute" style="left:{{ q.zone[0] / 10 }}%;top:{{ q.zone[1] / 10 }}%;width:{{ q.zone[2] / 10 }}%;height:{{ q.zone[3] / 10 }}%;border:2px solid #f59f00;background:rgba(245,159,0,.18);pointer-events:none" aria-hidden="true"></div>{% endif %}</div>
+    <div class="position-relative border rounded overflow-hidden" id="scan-box" {% if not c.verrou %}data-zone-editor{% endif %}>
+      <img src="{{ url_for('enseignant.copy_page', code=code, numero=page) }}" alt="Page {{ page }} de la copie {{ code }}" class="img-fluid d-block w-100" id="scan-img" draggable="false">
+      <div class="position-absolute" id="zone-box" {% if not (q.zone and q.page == page) %}hidden{% endif %} style="{% if q.zone and q.page == page %}left:{{ q.zone[0] / 10 }}%;top:{{ q.zone[1] / 10 }}%;width:{{ q.zone[2] / 10 }}%;height:{{ q.zone[3] / 10 }}%;{% endif %}border:2px solid #f59f00;background:rgba(245,159,0,.18);pointer-events:none" aria-hidden="true"></div></div>
+    {% if not (q.zone and q.page == page) %}<p class="small text-muted mt-2 mb-0">{% if q.zone %}La zone de cette réponse est sur la page {{ q.page }}.{% else %}Zone de cette réponse non repérée.{% endif %}{% if not c.verrou %} Utilisez « Tracer la zone » pour la placer.{% endif %}</p>{% endif %}
+    {% if not c.verrou %}
+    <form method="post" action="{{ url_for('enseignant.copy_save_zone', code=code, question_id=q.id) }}" id="zone-form" class="d-flex gap-2 flex-wrap mt-2 align-items-center">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ q.n }}"><input type="hidden" name="page" value="{{ page }}">
+      <input type="hidden" name="x" id="zx"><input type="hidden" name="y" id="zy"><input type="hidden" name="w" id="zw"><input type="hidden" name="h" id="zh">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="zone-draw" aria-pressed="false">▭ Tracer la zone</button>
+      <button class="btn btn-sm btn-primary" id="zone-save" name="action" value="enregistrer" disabled>Enregistrer la zone</button>
+      <button class="btn btn-sm btn-outline-secondary" id="zone-snap" name="action" value="recaler" disabled title="Resserre le rectangle sur l'écriture visible">Recaler sur l'écriture</button>
+      {% if q.zone %}<button class="btn btn-sm btn-outline-danger" name="action" value="effacer" formnovalidate>Effacer</button>{% endif %}
+      <span class="small text-muted" id="zone-hint" hidden>Glissez sur la page (souris ou doigt) pour encadrer la réponse.</span>
+    </form>{% endif %}
     <div class="d-flex justify-content-between mt-2"><ul class="pagination pagination-sm mb-0">{% for p in range(1, c.pages + 1) %}<li class="page-item {{ 'active' if p == page }}"><a class="page-link" href="{{ url_for('enseignant.copy', code=code, q=q.n, p=p) }}">{{ p }}</a></li>{% endfor %}</ul>
       <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" href="{{ url_for('enseignant.copy_page', code=code, numero=page) }}">Agrandir</a></div></div></div></div>
   <div class="col-xl-7">

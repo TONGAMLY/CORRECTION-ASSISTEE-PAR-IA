@@ -1,8 +1,0 @@
-{# Suivi des travaux IA d'un examen (correction des copies, rédaction des corrigés). Variable : ia = {"correction": {...}|None, "corriges": {...}|None} #}
-{% for kind, label in [("correction", "Correction IA des copies"), ("corriges", "Rédaction des corrigés par l'IA")] %}{% set j = ia[kind] if ia else None %}
-{% if j %}<div class="alert {{ 'alert-info' if j.etat == 'running' else 'alert-warning' if (j.etat == 'stopped' or j.erreurs) else 'alert-success' }} py-2 small" data-ia-job="{{ kind }}" data-etat="{{ j.etat }}">
-  <div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ label }} · {{ j.done }} / {{ j.total }}{% if j.etat == 'running' %} en cours…{% elif j.etat == 'stopped' %} · interrompue{% else %} · terminée{% endif %}</strong>{% if j.erreurs %}<span>{{ j.erreurs }} à traiter à la main</span>{% endif %}</div>
-  {% if j.etat == 'running' %}<div class="progress mt-1" style="height:6px"><div class="progress-bar" style="width:{{ (j.done * 100 / j.total)|round|int if j.total else 0 }}%"></div></div>{% endif %}
-  {% if j.message %}<div class="mt-1">{{ j.message }}</div>{% endif %}</div>{% endif %}{% endfor %}
-{% if ia and (ia.correction and ia.correction.etat == 'running' or ia.corriges and ia.corriges.etat == 'running') %}
-<script>setTimeout(function () { location.reload(); }, 5000);</script>{% endif %}

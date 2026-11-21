@@ -81,7 +81,9 @@ Si vous aviez installé une ancienne version, appliquez les migrations manquante
 python database/appliquer_sql.py database/migrations/004_identification_auto.sql
 python database/appliquer_sql.py database/migrations/005_exercices.sql
 python database/appliquer_sql.py database/migrations/006_sessions_par_type.sql
+python database/appliquer_sql.py database/migrations/007_travaux_et_limitation.sql
 ```
+La migration 007 ajoute `travail_ia` (suivi persistant des travaux IA) et `tentative_ip` (limitation par adresse IP). Sans elle, la correction IA et la connexion échouent.
 
 ## 11. Problèmes fréquents
 | Symptôme | Cause / solution |
@@ -95,3 +97,27 @@ python database/appliquer_sql.py database/migrations/006_sessions_par_type.sql
 
 ## 12. Confidentialité
 Le texte des copies est envoyé au service d'IA configuré (Groq ou Gemini). N'importez que des copies pour lesquelles c'est autorisé. Ne publiez jamais `.env`, les fichiers `database/*.sql` contenant des comptes, ni le dossier `uploads/`.
+
+## Mise en production
+Ne lancez jamais `python app.py` ni `flask run` en production (serveur de développement).
+- `.env` : `APP_ENV=production`, `SECRET_KEY` de 32 caractères minimum (l'application refuse de démarrer avec la valeur d'exemple ou une clé courte), pas de `FLASK_DEBUG`.
+- Linux : `gunicorn -w 2 -b 0.0.0.0:8000 app:app`
+- Windows : `waitress-serve --listen=0.0.0.0:8000 app:app`
+- `MAX_UPLOAD_MB` (200 par défaut) limite la taille d'un envoi ; au-delà, l'utilisateur reçoit l'erreur 413.
+- Placez un serveur HTTPS (nginx, IIS) devant : le cookie de session est en `Secure` en production.
+- **Derrière un proxy inverse** (nginx, IIS) : réglez `TRUSTED_PROXY_HOPS=1` (nombre de proxys de confiance). Sans cela, la limitation par adresse IP voit l'adresse du proxy pour tout le monde. Ne le réglez PAS si l'application est exposée directement : l'en-tête `X-Forwarded-For` serait alors falsifiable.
+- **Limitation de débit** : `AUTH_IP_MAX_ECHECS` (20 échecs de connexion par adresse et par `AUTH_IP_FENETRE_MIN` = 15 min), `AUTH_IP_MAX_RESETS` (10 demandes « mot de passe oublié » par heure). `0` désactive. Un campus derrière une seule adresse (NAT) peut demander une valeur plus haute.
+- **Travaux IA** : l'avancement est en base. Après un redémarrage, les travaux interrompus reprennent d'eux-mêmes au démarrage (`TRAVAUX_REPRISE_AU_DEMARRAGE=0` pour l'empêcher) ou avec `flask --app app reprendre-travaux`. Un travail dont le propriétaire est muet depuis `TRAVAIL_PERIME_S` (600 s) est repris dès qu'on consulte son suivi.
+- **Purge des copies** : la durée de conservation (Paramètres > Confidentialité, en mois) n'agit que si vous planifiez la commande. Elle supprime les copies d'examens publiés plus anciennes que la durée (base + fichiers de `uploads/`), définitivement :
+  - essai à blanc : `flask --app app purger-copies --simuler`
+  - Linux (cron, chaque nuit à 3 h) : `0 3 * * * cd /chemin/aicia && .venv/bin/flask --app app purger-copies --oui`
+  - Windows (Planificateur de tâches, action « Démarrer un programme ») : `C:\chemin\aicia\.venv\Scripts\flask.exe --app app purger-copies --oui`, dossier de départ = celui du projet.
+  - `--inclure-non-publiees` : traite aussi les examens jamais publiés (à utiliser avec précaution).
+- **Exemples de correction (few-shot)** : `IA_FEWSHOT_N` (2 par défaut, 0 à 3) réponses déjà validées par l'enseignant pour la même question sont jointes au prompt, anonymisées (e-mails, numéros, liens retirés ; aucun nom ni code de copie). Elles sont envoyées au service d'IA comme le reste du texte des copies. `IA_FEWSHOT_CHARS` limite leur longueur.
+
+## Base de données : MySQL, un seul moteur
+Décision : **MySQL 8 est le seul moteur pris en charge** (`database/schema.sql`, avec contraintes et déclencheurs). SQLite ne sert qu'à la suite de tests rapide, qui ne recrée pas les déclencheurs. Pour exécuter les tests sur MySQL (base temporaire créée depuis `schema.sql`, supprimée à la fin) :
+```bash
+TEST_MYSQL_URL="mysql+pymysql://root:MOT_DE_PASSE@localhost:3306/" python -m pytest tests -q
+```
+(PowerShell : `$env:TEST_MYSQL_URL="mysql+pymysql://root:...@localhost:3306/"; python -m pytest tests -q`). Voir `ECARTS_CAHIER_DES_CHARGES.md` pour l'alignement du cahier des charges.

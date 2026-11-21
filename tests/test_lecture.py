@@ -167,8 +167,8 @@ def ctx():
         s.flush()
         assert auth_service.create_user("Prof", "Lc", "prof_lc@t.cm", "enseignant", "MotDePasse123", cours_ids=[c.id])[0]
         assert auth_service.create_user("Autre", "Lc", "autre_lc@t.cm", "enseignant", "MotDePasse123")[0]
-        assert auth_service.create_user("Nkoulou", "Brice", "brice_lc@t.cm", "etudiant", "MotDePasse123", matricule="LC-001", cours_ids=[c.id])[0]
-        assert auth_service.create_user("Tchoumi", "Sandrine", "sandrine_lc@t.cm", "etudiant", "MotDePasse123", matricule="LC-002", cours_ids=[c.id])[0]
+        assert auth_service.create_user("Ndzana", "Cedric", "brice_lc@t.cm", "etudiant", "MotDePasse123", matricule="LC-001", cours_ids=[c.id])[0]
+        assert auth_service.create_user("Mvondo", "Aline", "sandrine_lc@t.cm", "etudiant", "MotDePasse123", matricule="LC-002", cours_ids=[c.id])[0]
         out = {"etu": utilisateur.get_by_email("brice_lc@t.cm").id, "etu2": utilisateur.get_by_email("sandrine_lc@t.cm").id,
                "cours": c.id, "type": t.id, "prof": utilisateur.get_by_email("prof_lc@t.cm").id,
                "autre": utilisateur.get_by_email("autre_lc@t.cm").id}
@@ -231,7 +231,9 @@ def test_import_reads_segments_and_flags_low_confidence(ctx, fake_ocr):
         assert [(q.numero, r.statut_ocr, r.texte_ocr_original) for r, q in rows] == [(1, "LU", "la reponse un"), (2, "A_VERIFIER", "reponse floue")]
         assert rows[0][0].zone_y == 300 and copie_m.get_lot(c.lot_id).statut == "TERMINE"
     html = cl(ctx["prof"]).get(f"/enseignant/copies/{code}").get_data(as_text=True)
-    assert "la reponse un" in html and "À vérifier" in html
+    assert "la reponse un" in html and "Confiance 85" in html
+    html2 = cl(ctx["prof"]).get(f"/enseignant/copies/{code}?q=2").get_data(as_text=True)
+    assert "reponse floue" in html2 and "Confiance 40" in html2
     st = cl(ctx["prof"]).get(f"/enseignant/lots/{c.lot_id}/statut").get_json()
     assert st["percent"] == 100 and st["statut"] == "TERMINE"
 
@@ -317,10 +319,10 @@ def test_gemini_direct_reading_maps_answers_even_with_other_numbering(ctx, monke
         return {1: {"texte": "reponse A1", "confiance": 90.0, "page": 1, "zone": (50, 200, 800, 100)},
                 2: {"texte": "reponse B", "confiance": 30.0, "page": 1, "zone": None}}
     monkeypatch.setattr(gemini_ocr, "read_copy", fake_copy)
-    monkeypatch.setattr(gemini_ocr, "read_identity", lambda img: {"nom": "NKOULOU", "prenom": "Brice", "matricule": ""})
+    monkeypatch.setattr(gemini_ocr, "read_identity", lambda img: {"nom": "NDZANA", "prenom": "Cedric", "matricule": ""})
     ex = new_exam(ctx)
     code = import_one(ctx, ex)
-    assert [n for n, _ in seen["q"]] == [1, 2]
+    assert [q[0] for q in seen["q"]] == [1, 2]
     with app.app_context():
         c = copie_m.by_code(code, ctx["prof"])
         rows = lecture.reponses_with_questions(c.id)
@@ -350,7 +352,7 @@ def _header_ocr(monkeypatch, header):
 
 def test_import_does_not_identify_the_student(ctx, monkeypatch):
     """L'étudiant n'est plus reconnu à la lecture : le rattachement se fait à la publication (voir test_student)."""
-    _header_ocr(monkeypatch, "Nom : NKOULOU Prenom : Brice")
+    _header_ocr(monkeypatch, "Nom : NDZANA Prenom : Cedric")
     ex = new_exam(ctx)
     code = import_one(ctx, ex)
     with app.app_context():
@@ -359,14 +361,14 @@ def test_import_does_not_identify_the_student(ctx, monkeypatch):
 
 
 def test_anonymous_import_writes_no_correspondence_either(ctx, monkeypatch):
-    _header_ocr(monkeypatch, "Nom : Tchoumi Prenom : Sandrine")
+    _header_ocr(monkeypatch, "Nom : Mvondo Prenom : Aline")
     ex = new_exam(ctx, anonyme=True)
     code = import_one(ctx, ex)
     with app.app_context():
         c = copie_m.by_code(code, ctx["prof"])
         assert c.etudiant_id is None and copie_m.correspondance(c.id) is None
     html = cl(ctx["prof"]).get(f"/enseignant/examens/{ex}?onglet=copies").get_data(as_text=True)
-    assert "Tchoumi" not in html
+    assert "Mvondo" not in html
 
 
 def test_copies_to_validate_can_be_filtered_by_exam(ctx, monkeypatch):
@@ -409,3 +411,50 @@ def test_two_exercises_with_same_numbering_are_not_mixed(ctx, monkeypatch):
     assert got == {1: "reponse a1", 2: "reponse a2", 3: "reponse b1", 4: "reponse b2"}
     html = cl(ctx["prof"]).get(f"/enseignant/copies/{code}?q=3").get_data(as_text=True)
     assert "Exercice 2" in html and "reponse b1" in html and "Contexte 2" in html
+
+
+def test_teacher_can_draw_recalibrate_and_clear_the_zone(ctx, fake_ocr):
+    ex = new_exam(ctx)
+    code = import_one(ctx, ex)
+    with app.app_context():
+        c = copie_m.by_code(code, ctx["prof"])
+        q1 = [q for r, q in lecture.reponses_with_questions(c.id) if q.numero == 1][0].id
+    url = f"/enseignant/copies/{code}/reponses/{q1}/zone"
+    html = cl(ctx["prof"]).get(f"/enseignant/copies/{code}").get_data(as_text=True)
+    assert "zone-draw" in html and url in html
+    cl(ctx["prof"]).post(url, data={"x": "100", "y": "250", "w": "600", "h": "80", "page": 1, "n": 1})
+    with app.app_context():
+        r = lecture.get_reponse(c.id, q1)
+        assert (r.zone_x, r.zone_y, r.zone_largeur, r.zone_hauteur) == (100, 250, 600, 80) and r.page_id is not None
+    cl(ctx["prof"]).post(url, data={"x": "-50", "y": "900", "w": "2000", "h": "400", "page": 1, "n": 1})   # débordement : ramené dans la page
+    with app.app_context():
+        r = lecture.get_reponse(c.id, q1)
+        assert (r.zone_x, r.zone_y, r.zone_largeur, r.zone_hauteur) == (0, 900, 1000, 100)
+    cl(ctx["prof"]).post(url, data={"x": "100", "y": "250", "w": "2", "h": "2", "page": 1, "n": 1})        # trop petite : refusée
+    cl(ctx["prof"]).post(url, data={"x": "abc", "y": "250", "w": "600", "h": "80", "page": 1, "n": 1})
+    cl(ctx["prof"]).post(url, data={"x": "100", "y": "250", "w": "600", "h": "80", "page": 9, "n": 1})     # page inexistante
+    with app.app_context():
+        assert lecture.get_reponse(c.id, q1).zone_y == 900
+    cl(ctx["prof"]).post(url, data={"action": "recaler", "x": "50", "y": "250", "w": "800", "h": "120", "page": 1, "n": 1})
+    cl(ctx["prof"]).post(url, data={"action": "effacer", "page": 1, "n": 1})
+    with app.app_context():
+        r = lecture.get_reponse(c.id, q1)
+        assert r.zone_x is None and r.page_id is None
+
+
+def test_zone_route_is_closed_to_other_teachers_and_after_publication(ctx, fake_ocr):
+    ex = new_exam(ctx)
+    code = import_one(ctx, ex)
+    with app.app_context():
+        c = copie_m.by_code(code, ctx["prof"])
+        q1 = [q for r, q in lecture.reponses_with_questions(c.id) if q.numero == 1][0].id
+        avant = lecture.get_reponse(c.id, q1).zone_y
+    url = f"/enseignant/copies/{code}/reponses/{q1}/zone"
+    cl(ctx["autre"]).post(url, data={"x": "100", "y": "10", "w": "600", "h": "80", "page": 1, "n": 1})
+    with app.app_context():
+        assert lecture.get_reponse(c.id, q1).zone_y == avant
+        db.get_session().get(Examen, ex).statut = "PUBLIE"
+        db.commit()
+    cl(ctx["prof"]).post(url, data={"x": "100", "y": "10", "w": "600", "h": "80", "page": 1, "n": 1})
+    with app.app_context():
+        assert lecture.get_reponse(c.id, q1).zone_y == avant

@@ -19,7 +19,16 @@
     $("#confirmOk").addEventListener("click", function () {
       modal.hide();
       var f = pending && (pending.form || pending.closest("form"));
-      if (f) f.submit(); else if (pending && pending.href) location.href = pending.href;
+      if (f && pending.type === "submit") {
+        /* form.submit() ignore le bouton cliqué : sa valeur (name/value) et son formaction seraient perdus (ex. « Accepter » envoyé comme refus).
+           requestSubmit(bouton) se comporte comme un vrai clic ; repli pour les anciens navigateurs : champ caché + formaction appliqué à la main. */
+        if (f.requestSubmit) { f.requestSubmit(pending); }
+        else {
+          if (pending.name) { var h = document.createElement("input"); h.type = "hidden"; h.name = pending.name; h.value = pending.value; f.appendChild(h); }
+          if (pending.getAttribute("formaction")) { f.action = pending.getAttribute("formaction"); }
+          f.submit();
+        }
+      } else if (f) f.submit(); else if (pending && pending.href) location.href = pending.href;
     });
   }
 
@@ -151,4 +160,32 @@
       var t = $("[data-modal-title]", m); if (t && data.titre) { t.textContent = data.titre; }
     });
   });
+  /* Tracé manuel de la zone d'une réponse sur la page de la copie (souris ou doigt). Valeurs envoyées en millièmes de la page. */
+  var scan = $("#scan-box[data-zone-editor]");
+  if (scan) {
+    var img = $("#scan-img"), box = $("#zone-box"), draw = $("#zone-draw"), hint = $("#zone-hint"), start = null, on = false;
+    var save = $("#zone-save"), snap = $("#zone-snap");
+    var clamp = function (v) { return Math.max(0, Math.min(1000, v)); };
+    var pos = function (e) {
+      var r = img.getBoundingClientRect();
+      return [clamp((e.clientX - r.left) / r.width * 1000), clamp((e.clientY - r.top) / r.height * 1000)];
+    };
+    var show = function (a, b) {
+      var x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(a[0] - b[0]), h = Math.abs(a[1] - b[1]);
+      box.hidden = false; box.style.left = x / 10 + "%"; box.style.top = y / 10 + "%"; box.style.width = w / 10 + "%"; box.style.height = h / 10 + "%";
+      $("#zx").value = Math.round(x); $("#zy").value = Math.round(y); $("#zw").value = Math.round(w); $("#zh").value = Math.round(h);
+      var ok = w >= 10 && h >= 5; save.disabled = !ok; snap.disabled = !ok;
+    };
+    draw.addEventListener("click", function () {
+      on = !on; draw.setAttribute("aria-pressed", on); draw.classList.toggle("active", on); hint.hidden = !on;
+      scan.style.cursor = on ? "crosshair" : ""; scan.style.touchAction = on ? "none" : "";
+    });
+    scan.addEventListener("pointerdown", function (e) {
+      if (!on) return;
+      e.preventDefault(); start = pos(e); scan.setPointerCapture(e.pointerId); show(start, start);
+    });
+    scan.addEventListener("pointermove", function (e) { if (on && start) show(start, pos(e)); });
+    var stop = function () { start = null; };
+    scan.addEventListener("pointerup", stop); scan.addEventListener("pointercancel", stop);
+  }
 })();

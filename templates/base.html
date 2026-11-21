@@ -5,23 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}AICIA{% endblock %} · AICIA</title>
+  <link rel="icon" href="{{ asset('img/favicon.ico') }}" sizes="any">
+  <link rel="icon" type="image/png" href="{{ asset('img/aicia-icone.png') }}">
+  <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
+  <meta name="theme-color" content="#0f325a">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body>
 {% block shell %}
-<header class="topbar">
-  <div class="d-flex align-items-center gap-3">
-    <a class="brand" title="AICIA : Assisting In Correction IA" href="{{ url_for('auth.index') }}"><span class="logo">A</span>AICIA</a>
-    <span class="role-pill">{{ ROLES[user.role] }}</span>
+<nav class="navbar navbar-dark topbar sticky-top" aria-label="Barre supérieure">
+  <div class="container-fluid px-2 px-md-3 gap-2 flex-nowrap">
+    <button class="navbar-toggler d-lg-none flex-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-label="Ouvrir le menu de navigation"><span class="navbar-toggler-icon"></span></button>
+    <a class="navbar-brand brand me-1" title="AICIA : Assisting In Correction IA" href="{{ url_for('auth.index') }}"><img class="brand-logo" src="{{ asset('img/aicia-logo-blanc.png') }}" alt="AICIA" width="125" height="34"></a>
+    <span class="role-pill d-none d-sm-inline">{{ ROLES[user.role] }}</span>
+    <div class="ms-auto d-flex align-items-center gap-2 gap-md-3">
+      <a class="small text-white text-decoration-none d-none d-md-inline text-truncate user-name" href="{{ url_for('auth.profile') }}">{{ user.nom }}</a>
+      <a class="avatar text-decoration-none" href="{{ url_for('auth.profile') }}" title="Mon profil" aria-label="Mon profil">{{ user.initials }}</a>
+      <a class="logout d-none d-lg-inline" href="{{ url_for('auth.logout') }}">Déconnexion</a>
+    </div>
   </div>
-  <div class="d-flex align-items-center gap-3">
-    <a class="small text-white text-decoration-none" href="{{ url_for('auth.profile') }}">{{ user.nom }}</a><span class="avatar">{{ user.initials }}</span>
-    <a class="logout" href="{{ url_for('auth.logout') }}">Déconnexion</a>
-  </div>
-</header>
+</nav>
 <div class="layout">
-  <nav class="sidebar" aria-label="Navigation principale">
+  <nav class="sidebar offcanvas-lg offcanvas-start" id="sidebarMenu" tabindex="-1" aria-label="Navigation principale" aria-labelledby="sidebarTitle">
+    <div class="offcanvas-header d-lg-none">
+      <h2 class="offcanvas-title h6 mb-0" id="sidebarTitle">Menu · {{ ROLES[user.role] }}</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebarMenu" aria-label="Fermer le menu"></button>
+    </div>
+    <div class="offcanvas-body flex-column">
     {% for item in nav %}
       {% if item[1] is none %}<div class="nav-section">{{ item[0] }}</div>
       {% else %}
@@ -33,6 +44,12 @@
         </a>
       {% endif %}
     {% endfor %}
+    <div class="d-lg-none mt-3 pt-3 border-top">
+      <div class="small text-muted px-2 mb-1">{{ user.nom }}</div>
+      <a class="nav-link" href="{{ url_for('auth.profile') }}"><span class="lbl">Mon profil</span></a>
+      <a class="nav-link text-danger" href="{{ url_for('auth.logout') }}"><span class="lbl">Déconnexion</span></a>
+    </div>
+    </div>
   </nav>
   <main class="content">
     {% block flashes %}{% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}

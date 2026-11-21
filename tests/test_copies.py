@@ -75,7 +75,7 @@ def test_import_stores_valid_files_and_rejects_others(ctx):
     with app.app_context():
         rows = copie_m.list_by_exam(ex)
         assert len(rows) == 2 and all(c.identifiant_anonyme.startswith("A-") for c in rows)
-        assert all(c.chemin_fichier.startswith(f"copies/{ex}/") and "a.pdf" not in c.chemin_fichier for c in rows)
+        assert all(c.chemin_fichier.startswith(f"copies/{ex}/") and c.chemin_fichier.rsplit("/", 1)[-1] != "a.pdf" for c in rows)
         assert all((Path(app.config["UPLOAD_DIR"]) / c.chemin_fichier).exists() for c in rows)
         lot = copie_m.get_lot(rows[0].lot_id)
         assert (lot.nb_copies, lot.nb_traitees, lot.nb_erreurs, lot.statut) == (2, 2, 2, "PARTIEL")
@@ -125,7 +125,7 @@ def test_publication_blocked_until_validated_then_deanonymises(ctx):
     (c1,) = codes(ex)
     c = cl(ctx["prof"])
     c.post(f"/enseignant/examens/{ex}/identification", data={"mode": "manuel", "code": c1, "matricule": "CP-001"})
-    assert "Publication impossible" in c.get(f"/enseignant/publication?examen={ex}").get_data(as_text=True)
+    assert "Bloquant" in c.get(f"/enseignant/publication?examen={ex}").get_data(as_text=True)      # la page signale ce qui bloque la publication
     c.post(f"/enseignant/publication/{ex}")
     with app.app_context():
         assert db.get_session().get(Examen, ex).statut == "EN_CORRECTION"   # refus : copie non validée
@@ -151,7 +151,8 @@ def test_regrade_refusal_needs_reason_and_accept_reopens_copy(ctx):
         i1, i2 = d1.id, d2.id
         db.commit()
     c = cl(ctx["prof"])
-    assert "Barème mal appliqué" in c.get("/enseignant/recorrections").get_data(as_text=True)
+    page = c.get("/enseignant/recorrections").get_data(as_text=True)
+    assert "Barème mal appliqué" in page and f'href="/enseignant/copies/{c1}"' in page and "Accéder" in page   # bouton d'accès à la copie concernée
     assert cl(ctx["autre"]).post(f"/enseignant/recorrections/{i1}", data={"decision": "accepter"}, follow_redirects=True).status_code in (200, 403)
     c.post(f"/enseignant/recorrections/{i1}", data={"decision": "refuser", "reponse": ""})
     with app.app_context():
@@ -195,4 +196,7 @@ def test_menu_pages_exist(ctx):
         assert c.get(url).status_code == 200, url
     html = c.get("/enseignant/matieres").get_data(as_text=True)
     assert "CP101" in html and "Recorrections" in html and "Historique" in html
-    assert "Mon profil" in cl(ctx["prof"], "administrateur").get("/admin/").get_data(as_text=True)
+    with app.app_context():   # la session suit le rôle réel en base : il faut un vrai administrateur
+        assert auth_service.create_user("Chef", "Cp", "admin_cp@t.cm", "administrateur", "MotDePasse123")[0]
+        chef = utilisateur.get_by_email("admin_cp@t.cm").id
+    assert "Mon profil" in cl(chef, "administrateur").get("/admin/").get_data(as_text=True)

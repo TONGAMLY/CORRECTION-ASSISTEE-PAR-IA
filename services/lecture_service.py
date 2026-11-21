@@ -203,13 +203,12 @@ def process_copy(copie_id):
         found = ocr_service.read_copy([p["lisible"] for p in pages], _gemini_items(structure))
         if found is None:
             found, _ = _answers_from_lines(pages, structure)
+            zone_fix.degager_chevauchements(found)
         else:
-            for f in found.values():                    # zone recalée sur l'encre (Gemini : une seule boîte par réponse)
-                try:
-                    if f.get("zone") and 1 <= f["page"] <= len(pages):
-                        f["zone"] = zone_fix.refine_zone(pages[f["page"] - 1]["lisible"], f["zone"])
-                except Exception:                       # noqa: BLE001
-                    pass
+            try:                                        # zones recalées sur l'encre ; zone fausse ou sur du blanc : retrouvée d'après les lignes écrites
+                zone_fix.refine_answers(found, [p["lisible"] for p in pages])
+            except Exception:                           # noqa: BLE001 — le recalage est un confort : sans lui on garde les zones annoncées
+                log.warning("Recalage des zones impossible pour la copie %s", c.id, exc_info=True)
         db_pages = {}
         for p in pages:
             textes = [f["texte"] for f in found.values() if f["page"] == p["n"]]

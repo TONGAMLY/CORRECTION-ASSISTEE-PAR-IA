@@ -12,12 +12,15 @@ try:  # python-dotenv est optionnel au démarrage : sans lui, on lit seulement l
 except ImportError:
     pass
 
-APP_ENV = os.environ.get("APP_ENV", "development")  # "production" => SECRET_KEY obligatoire, cookie Secure
+APP_ENV = os.environ.get("APP_ENV", "development")  # "production" => cookie Secure
 
 
 class Config:
     APP_ENV = APP_ENV
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-change-me")
+    SECRET_KEY = os.environ.get("SECRET_KEY", "")  # obligatoire, 32 caractères minimum (vérifié au démarrage, voir app.py)
+    DEBUG_MODE = os.environ.get("FLASK_DEBUG", "0") == "1"  # jamais activé par défaut ; ne sert qu'à `python app.py`
+    # Taille maximale d'une requête (un lot de copies compris), en Mo : au-delà, erreur 413
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "200")) * 1024 * 1024
 
     # Base de données MySQL (voir database/schema.sql). Surcharger DATABASE_URL dans le .env
     SQLALCHEMY_DATABASE_URI = os.environ.get(
@@ -33,6 +36,12 @@ class Config:
     # Anti force brute (à terme lus dans la table `parametre`)
     AUTH_MAX_ECHECS = 5
     AUTH_BLOCAGE_MINUTES = 5
+    # Limite par ADRESSE IP (en plus de la limite par compte) : au-delà, la connexion est refusée avant toute vérification (0 = désactivée)
+    AUTH_IP_MAX_ECHECS = int(os.environ.get("AUTH_IP_MAX_ECHECS", "20"))             # échecs de connexion par adresse dans la fenêtre
+    AUTH_IP_FENETRE_MIN = int(os.environ.get("AUTH_IP_FENETRE_MIN", "15"))
+    AUTH_IP_MAX_RESETS = int(os.environ.get("AUTH_IP_MAX_RESETS", "10"))             # demandes « mot de passe oublié » par adresse
+    AUTH_IP_FENETRE_RESET_MIN = int(os.environ.get("AUTH_IP_FENETRE_RESET_MIN", "60"))
+    TRUSTED_PROXY_HOPS = int(os.environ.get("TRUSTED_PROXY_HOPS", "0"))             # nombre de proxys inverses de confiance devant l'application
     PASSWORD_MIN_LENGTH = 12
 
     # Fichiers importés (épreuves PDF...) : on ne stocke en base que le chemin RELATIF à ce dossier
@@ -70,6 +79,8 @@ class Config:
     GROQ_MAX_TOKENS = int(os.environ.get("GROQ_MAX_TOKENS", "900"))
     GROQ_REASONING_EFFORT = os.environ.get("GROQ_REASONING_EFFORT", "none")          # "none" = sans réflexion (plus rapide, moins de jetons) ; vide = ne pas envoyer
     IA_ENGINE = os.environ.get("IA_ENGINE", "auto")              # correction et corrigés : auto | groq | gemini (auto = Groq si clé, sinon Gemini)
+    IA_FEWSHOT_N = min(3, int(os.environ.get("IA_FEWSHOT_N", "2")))        # exemples déjà validés par l'enseignant joints au prompt (0 = aucun, 3 au plus)
+    IA_FEWSHOT_CHARS = int(os.environ.get("IA_FEWSHOT_CHARS", "600"))      # longueur maximale du texte d'un exemple (coût en jetons)
     IA_MAX_ANSWER_CHARS = int(os.environ.get("IA_MAX_ANSWER_CHARS", "6000"))   # réponse d'étudiant tronquée au-delà (coût et jetons)
     OCR_ENGINE = os.environ.get("OCR_ENGINE", "auto")            # auto | groq | gemini | tesseract  (auto = Groq si clé, sinon Gemini si clé)
     OCR_FALLBACK = os.environ.get("OCR_FALLBACK", "")            # "tesseract" : secours si le moteur en ligne échoue
@@ -77,5 +88,7 @@ class Config:
     EPREUVE_MAX_PAGES = 30
     COPIE_MAX_PAGES = 20
     OCR_ENABLED = os.environ.get("OCR_ENABLED", "1") != "0"      # 0 : les copies restent « Importée » (tests)
+    TRAVAIL_PERIME_S = int(os.environ.get("TRAVAIL_PERIME_S", "600"))                  # un travail IA sans nouvelle de son propriétaire depuis ce délai est repris
+    TRAVAUX_REPRISE_AU_DEMARRAGE = os.environ.get("TRAVAUX_REPRISE_AU_DEMARRAGE", "1") != "0"
     OCR_ASYNC = os.environ.get("OCR_ASYNC", "1") != "0"          # lecture en arrière-plan (thread)
     ANON_MASK_PCT = int(os.environ.get("ANON_MASK_PCT", "18"))   # % haut de la page 1 masqué (nom) pour un examen anonyme

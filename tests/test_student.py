@@ -46,6 +46,7 @@ def new_exam(ctx, anonyme=False):
         s = db.get_session()
         s.add(e)
         s.flush()
+        e.titre = f"Partiel St {e.id}"          # titre unique : la base est partagée entre les tests du module
         qids = []
         for n in (1, 2):
             q = Question(examen_id=e.id, numero=n, enonce=f"Énoncé {n}", type="OUVERTE")
@@ -123,7 +124,7 @@ def test_ai_correction_does_not_identify_the_student(ctx, monkeypatch):
     pytest.importorskip("PIL")
     fake_ident(monkeypatch, "Nkoulou", "Brice")
 
-    def fake(prompt):
+    def fake(prompt, max_tokens=None, system=None):
         ids = re.findall(r"- id (\d+) :", prompt)
         data = {"criteres": [{"id": int(i), "points": 5, "commentaire": "ok"} for i in ids], "justification": "j", "confiance": 90}
         return data, json.dumps(data), "m"
@@ -145,7 +146,7 @@ def test_copy_page_has_no_identify_button_any_more(ctx, monkeypatch):
     code, cid = new_copy(ctx, ex, qids, with_page=True)
     prof = client(ctx["prof"], "enseignant")
     page = prof.get(f"/enseignant/copies/{code}").get_data(as_text=True)
-    assert "Reconnaître l'étudiant" not in page and "identifié à la publication" in page
+    assert "Reconnaître l'étudiant" not in page
     assert prof.post(f"/enseignant/copies/{code}/identifier").status_code in (404, 405)
 
 
@@ -168,17 +169,20 @@ def test_results_are_invisible_until_publication_then_visible_only_to_their_owne
     _validated_copy(ctx, ex, qids, ctx["brice"])
     _validated_copy(ctx, ex, qids, ctx["sandrine"], points=(2, 3))
     brice, sandrine = client(ctx["brice"], "etudiant"), client(ctx["sandrine"], "etudiant")
-    assert "Partiel St" not in brice.get("/etudiant/").get_data(as_text=True)
+    assert f"Partiel St {ex}" not in brice.get("/etudiant/").get_data(as_text=True)
     assert brice.get(f"/etudiant/examens/{ex}").status_code == 404
     with app.app_context():
         ok, msg = publication_service.publish(ctx["prof"], ex)
         assert ok, msg
     page = brice.get("/etudiant/").get_data(as_text=True)
-    assert "Partiel St" in page and "14 / 20" in page
+    assert f"Partiel St {ex}" in page and "14 / 20" in page
     assert "5 / 20" in sandrine.get("/etudiant/").get_data(as_text=True)
     detail = brice.get(f"/etudiant/examens/{ex}").get_data(as_text=True)
     assert "8 / 10" in detail and "6 / 10" in detail and "Commentaire prof" in detail and "bien" in detail
-    assert client(999999, "etudiant").get(f"/etudiant/examens/{ex}").status_code == 404      # un autre étudiant ne voit rien
+    with app.app_context():
+        assert auth_service.create_user("Tiers", "St", "tiers_st@t.cm", "etudiant", "MotDePasse123", matricule="ST-999")[0]
+        tiers = utilisateur.get_by_email("tiers_st@t.cm").id
+    assert client(tiers, "etudiant").get(f"/etudiant/examens/{ex}").status_code == 404       # un autre étudiant ne voit rien
 
 
 def test_student_regrade_request_flow(ctx):
@@ -229,7 +233,7 @@ def test_publication_attaches_each_copy_to_the_name_in_its_header(ctx, monkeypat
     ex, qids = new_exam(ctx)
     _, cid = _validated_copy(ctx, ex, qids, None, with_page=True)
     brice = client(ctx["brice"], "etudiant")
-    assert "Partiel St" not in brice.get("/etudiant/").get_data(as_text=True)
+    assert f"Partiel St {ex}" not in brice.get("/etudiant/").get_data(as_text=True)
     with app.app_context():
         assert copie_m.get_copie(cid).etudiant_id is None
         ok, msg = publication_service.start_publish(ctx["prof"], ex)
@@ -255,7 +259,7 @@ def test_publication_is_refused_when_a_copy_cannot_be_attached(ctx, monkeypatch)
     pytest.importorskip("PIL")
     fake_ident(monkeypatch, "Zzyzx", "Quentin")
     monkeypatch.setitem(app.config, "OCR_ASYNC", False)
-    ex, qids = new_exam(ctx)
+    ex, qids = new_exam(ctx, anonyme=True)              # examen anonyme : le message ne doit jamais contenir le nom lu
     code, cid = _validated_copy(ctx, ex, qids, None, with_page=True)
     with app.app_context():
         ok, msg = publication_service.start_publish(ctx["prof"], ex)

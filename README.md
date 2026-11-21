@@ -1,3 +1,5 @@
+<p align="center"><img src="static/img/aicia-logo.png" alt="AICIA" width="260"></p>
+
 # AICIA — Front-end (Flask + Jinja2 + Bootstrap 5)
 
 Front complet des 4 espaces (connexion, administrateur, enseignant, étudiant) du cahier des charges, sans données : tout vient de `services/repository.py`.

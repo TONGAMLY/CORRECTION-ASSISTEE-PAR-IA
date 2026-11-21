@@ -3,12 +3,20 @@ Quand le repository sera branché, ajoutez des tests avec une base de test."""
 import pytest
 
 from app import app
+from services import auth_service
 
-USERS = {
-    "administrateur": dict(id=1, nom="Test Admin", court="Admin", initials="TA", email="a@x.cm", role="administrateur", rattachement=""),
-    "enseignant": dict(id=2, nom="Test Prof", court="M. Prof", initials="TP", email="p@x.cm", role="enseignant", rattachement=""),
-    "etudiant": dict(id=3, nom="Test Etu", court="Etu Test", initials="TE", email="e@x.cm", role="etudiant", rattachement=""),
-}
+USERS = {}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def comptes():
+    """La session est revalidée en base à chaque requête : il faut de vrais comptes."""
+    with app.app_context():
+        for role, mail, mat in [("administrateur", "front_a@x.cm", None), ("enseignant", "front_p@x.cm", None), ("etudiant", "front_e@x.cm", "FR001")]:
+            ok, msg = auth_service.create_user("Front", role.capitalize(), mail, role, "MotDePasse123", mat)
+            assert ok, msg
+            from models import utilisateur
+            USERS[role] = auth_service._dict_session(utilisateur.get_by_email(mail))
 PAGES = {
     "administrateur": ["/admin/", "/admin/utilisateurs", "/admin/matieres", "/admin/parametres", "/admin/journal", "/admin/journal.csv", "/profil"],
     "enseignant": ["/enseignant/", "/enseignant/examens", "/enseignant/examens/nouveau", "/enseignant/importer", "/enseignant/importer?lot=13",
@@ -46,3 +54,13 @@ def test_login_refused_while_repository_empty():
 def test_roles_and_anonymous():
     assert app.test_client().get("/admin/").status_code == 302
     assert client_as("etudiant").get("/enseignant/").status_code == 403
+
+
+def test_confirmation_modale_conserve_le_bouton_clique():
+    """Régression : « Accepter » (name=decision value=accepter) passait par form.submit(), qui perd le bouton cliqué -> la demande était refusée.
+    La modale de confirmation doit soumettre avec requestSubmit(bouton), qui garde name/value et formaction."""
+    from pathlib import Path
+    js = (Path(__file__).resolve().parent.parent / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "requestSubmit(pending)" in js
+    html = (Path(__file__).resolve().parent.parent / "templates" / "enseignant" / "recorrections.html").read_text(encoding="utf-8")
+    assert 'name="decision" value="accepter" data-confirm' in html and 'name="decision" value="refuser"' in html

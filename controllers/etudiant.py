@@ -32,7 +32,7 @@ def regrade_create():
     exam_id = request.form.get("examen", type=int)
     ok, msg = student_service.request_regrade(me(), exam_id, request.form.get("question", type=int), request.form.get("motif"))
     flash(msg, "success" if ok else "danger")
-    return redirect(url_for("etudiant.regrades" if ok else "etudiant.detail", exam_id=exam_id))
+    return redirect(url_for("etudiant.regrades") if ok else url_for("etudiant.detail", exam_id=exam_id))
 
 
 @bp.get("/recorrections")

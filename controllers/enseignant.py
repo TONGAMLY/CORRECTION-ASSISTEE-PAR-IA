@@ -263,6 +263,22 @@ def copy_save_text(code, question_id):
     return redirect(url_for("enseignant.copy", code=code, q=request.form.get("n", type=int)))
 
 
+@bp.post("/copies/<code>/reponses/<int:question_id>/zone")
+def copy_save_zone(code, question_id):
+    """Zone de la réponse tracée à la main sur la page (millièmes de la page) ; action=effacer la supprime, recaler la resserre sur l'encre."""
+    action = request.form.get("action", "enregistrer")
+    zone = None
+    if action != "effacer":
+        try:
+            zone = tuple(float(request.form[k].replace(",", ".")) for k in ("x", "y", "w", "h"))
+        except (KeyError, ValueError):
+            flash("Zone invalide : tracez un rectangle sur la page de la copie.", "danger")
+            return redirect(url_for("enseignant.copy", code=code, q=request.form.get("n", type=int)))
+    ok, msg = copy_service.save_zone(me(), code, question_id, request.form.get("page", type=int), zone, recaler=action == "recaler")
+    flash(msg, "success" if ok else "danger")
+    return redirect(url_for("enseignant.copy", code=code, q=request.form.get("n", type=int), p=request.form.get("page", type=int)))
+
+
 @bp.post("/copies/<code>/supprimer")
 def copy_delete(code):
     ok, msg, exam_id = copy_service.delete_copy(me(), code)
@@ -341,6 +357,11 @@ def answer_validate(code, question_id):
 @bp.post("/copies/<code>/reponses/<int:question_id>/rouvrir")
 def answer_reopen(code, question_id):
     return _answer_action(lambda: ia_service.reopen(me(), code, question_id), code, question_id)
+
+
+@bp.post("/copies/<code>/terminer-recorrection")
+def copy_finish_regrade(code):
+    return _answer_action(lambda: ia_service.terminer_recorrection(me(), code), code, None)
 
 
 @bp.post("/copies/<code>/valider-tout")

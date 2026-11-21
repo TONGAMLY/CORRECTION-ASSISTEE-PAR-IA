@@ -4,7 +4,6 @@ Le rattachement copie -> étudiant se fait ICI, à la publication (et plus penda
 (ou le matricule) de l'en-tête de chaque copie sont comparés aux comptes étudiants (aucune inscription à une matière n'est requise). Examen anonyme : le lien est
 d'abord écrit dans la table de correspondance, puis la désanonymisation a lieu dans la même opération."""
 import logging
-import threading
 
 from flask import current_app
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,12 +11,10 @@ from sqlalchemy.exc import SQLAlchemyError
 import db
 from models import copie, correction, examen
 from models.base import maintenant
-from services import copy_service, exam_service, journal_service, lecture_service
+from services import copy_service, exam_service, journal_service, lecture_service, travail_service
 
 log = logging.getLogger(__name__)
-_lock = threading.Lock()
 _motifs = {}                  # code de copie -> raison du dernier échec de rattachement (affichée à l'enseignant)
-_jobs = {}                    # examen_id -> {"etat": "running"|"termine", "total", "done", "ok", "message"}
 
 MOTIFS = {"IMPORTE": "Importée, pas encore lue", "OCR_TERMINE": "Lecture OCR terminée, pas encore corrigée",
           "CORRIGE": "Corrigée par l'IA, à valider", "ERREUR": "Erreur de traitement", "EN_RECORRECTION": "En recorrection"}
@@ -29,9 +26,13 @@ def _pending(ex, rows):
 
 
 def job(exam_id):
-    with _lock:
-        j = _jobs.get(exam_id)
-        return dict(j) if j else None
+    """Suivi du rattachement + publication en arrière-plan : {"etat": "running"|"termine", "total", "done", "ok", "message"} ou None.
+    Lu en base (services/travail_service.py) : identique pour tous les workers, conservé au redémarrage."""
+    j = travail_service.statut("publication", exam_id)
+    if j is None:
+        return None
+    return {"etat": "running" if j["etat"] == "running" else "termine", "total": j["total"], "done": j["done"],
+            "ok": j["ok"] if j["etat"] != "stopped" else False, "message": j["message"]}
 
 
 def _analyse(ex, teacher_id):
@@ -149,19 +150,17 @@ def _publish_now(teacher_id, exam_id, progress=None):
     return True, f"Résultats publiés ({len(rows)} copies" + (f", dont {n_auto} rattachée(s) d'après l'en-tête" if n_auto else "") + ")."
 
 
-def _run(app, teacher_id, exam_id):
-    with app.app_context():
-        def avance():
-            with _lock:
-                _jobs[exam_id]["done"] += 1
-        try:
-            ok, msg = _publish_now(teacher_id, exam_id, avance)
-        except Exception:                      # noqa: BLE001
-            log.exception("Publication de l'examen %s", exam_id)
-            db.rollback()
-            ok, msg = False, "Publication interrompue (voir les journaux du serveur)."
-        with _lock:
-            _jobs[exam_id].update(etat="termine", ok=ok, message=msg)
+def _travail(t, avance):
+    """Corps du travail de fond (voir travail_service) : -> (ok, message). Repris à zéro après une coupure : _publish_now recalcule ce qui reste."""
+    try:
+        return _publish_now(t.auteur_id, t.examen_id, avance)
+    except Exception:                      # noqa: BLE001
+        log.exception("Publication de l'examen %s", t.examen_id)
+        db.rollback()
+        return False, "Publication interrompue (voir les journaux du serveur)."
+
+
+travail_service.enregistrer("publication", _travail, par_element=False)
 
 
 def start_publish(teacher_id, exam_id):
@@ -175,16 +174,12 @@ def start_publish(teacher_id, exam_id):
         return False, "Une publication est déjà en cours pour cet examen."
     pending = _pending(ex, copie.list_by_exam(exam_id))
     if not pending or not current_app.config["OCR_ASYNC"]:
-        with _lock:
-            _jobs.pop(exam_id, None)
         return _publish_now(teacher_id, exam_id)
     rows, checks, _ = _analyse(ex, teacher_id)       # on refuse tout de suite si une autre condition bloque
     if ex.statut == "PUBLIE" or not all(ok for _, ok, bloquant in checks if bloquant):
         return _publish_now(teacher_id, exam_id)
-    with _lock:
-        _jobs[exam_id] = {"etat": "running", "total": len(pending), "done": 0, "ok": None, "message": ""}
-    threading.Thread(target=_run, args=(current_app._get_current_object(), teacher_id, exam_id), daemon=True,
-                     name=f"publication-{exam_id}").start()
+    if not travail_service.demarrer("publication", exam_id, total=len(pending), auteur_id=teacher_id):
+        return False, "Une publication est déjà en cours pour cet examen."
     return True, (f"Rattachement de {len(pending)} copie(s) aux étudiants en cours (nom + prénom de l'en-tête), "
                   "puis publication : la page se met à jour toute seule.")
 

@@ -100,3 +100,53 @@ def test_logged_in_user_is_redirected_from_login_page():
     c, t = client_with_token()
     login(c, t, "p@t.cm")
     assert c.get("/connexion").headers["Location"].endswith("/enseignant/")
+
+
+# ---- Revalidation de la session (P1.3) et configuration de production (P1.4) ----
+
+def _connecte(email):
+    c, token = client_with_token()
+    assert login(c, token, email).status_code == 302
+    return c
+
+
+def test_compte_desactive_perd_son_acces_a_la_requete_suivante():
+    from models import utilisateur
+    c = _connecte("e@t.cm")
+    assert c.get("/etudiant/").status_code == 200
+    with app.app_context():
+        import db
+        u = utilisateur.get_by_email("e@t.cm")
+        utilisateur.set_actif(u, False)
+        db.commit()
+    try:
+        r = c.get("/etudiant/")
+        assert r.status_code == 302 and "/connexion" in r.headers["Location"]
+        with c.session_transaction() as s:
+            assert "user" not in s
+    finally:
+        with app.app_context():
+            import db
+            utilisateur.set_actif(utilisateur.get_by_email("e@t.cm"), True)
+            db.commit()
+
+
+def test_session_vers_compte_inexistant_est_videe():
+    c = app.test_client()
+    with c.session_transaction() as s:
+        s["user"] = dict(id=999999, nom="X", court="X", initials="X", email="x@t.cm", role="administrateur", rattachement="")
+    assert c.get("/admin/").status_code == 302
+    with c.session_transaction() as s:
+        assert "user" not in s
+
+
+@pytest.mark.parametrize("cle", ["", "changez-moi", "dev-change-me", "courte", "a" * 31])
+def test_cle_secrete_invalide_refusee_au_demarrage(cle, monkeypatch):
+    import app as module
+    monkeypatch.setattr(module.Config, "SECRET_KEY", cle)
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        module.create_app()
+
+
+def test_taille_maximale_des_envois_configuree():
+    assert app.config["MAX_CONTENT_LENGTH"] and app.config["MAX_CONTENT_LENGTH"] > 0

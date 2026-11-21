@@ -81,7 +81,7 @@ def test_journal_filters_and_csv(ctx):
     c = client(ctx["admin"], "administrateur")
     page = c.get("/admin/journal?q=ACTION_UNIQUE_XYZ&periode=").get_data(as_text=True)
     assert "ACTION_UNIQUE_XYZ" in page and "examen #42" in page
-    assert "ACTION_UNIQUE_XYZ" not in c.get(f"/admin/journal?q=ACTION_UNIQUE_XYZ&auteur={ctx['admin']}&periode=").get_data(as_text=True)
+    assert "examen #42" not in c.get(f"/admin/journal?q=ACTION_UNIQUE_XYZ&auteur={ctx['admin']}&periode=").get_data(as_text=True)   # (la recherche saisie est réaffichée)
     assert c.get("/admin/journal?q=%25_").status_code == 200   # les jokers LIKE sont neutralisés
     csv = c.get("/admin/journal.csv?q=ACTION_UNIQUE_XYZ&periode=")
     assert csv.mimetype == "text/csv" and b"ACTION_UNIQUE_XYZ" in csv.data
@@ -124,6 +124,8 @@ def test_reset_password_and_forgot_flow(ctx):
         assert u.doit_changer_mdp and auth_service.authenticate("prof_ad@t.cm", temp) is not None
         assert all(temp not in (e["avant"] + e["apres"]) for e in journal_service.entries(jours=None))   # jamais dans le journal
     assert "Mot de passe oublié" not in client(ctx["admin"], "administrateur").get("/admin/utilisateurs").get_data(as_text=True)
+    with app.app_context():     # l'enseignant change son mot de passe temporaire : sa session (revalidée en base) n'est plus bloquée sur le profil
+        assert auth_service.change_password(ctx["prof"], temp, "MotDePasse123")[0]
 
 
 def test_teacher_exam_update_and_dashboard(ctx):
@@ -137,7 +139,7 @@ def test_teacher_exam_update_and_dashboard(ctx):
     assert r.status_code == 302
     with app.app_context():
         ex = exam_service.get_exam(eid, ctx["prof"])
-        assert (ex["titre"], ex["session_code"], ex["date_iso"], ex["note_sur"], ex["anonyme"]) == ("Après", "RATTRAPAGE", "2026-11-02", 40.0, True)
+        assert (ex["titre"], ex["session_code"], ex["date_iso"], ex["note_sur"], ex["anonyme"]) == ("Après", "RATTRAPAGE", "2026-11-02", 40.0, False)   # type avec sessions : l'anonymat est refusé
         assert not exam_service.update_exam(ctx["prof"], eid, {"titre": "", "session": "NORMALE"})[0]
         assert not exam_service.update_exam(ctx["prof"], eid, {"titre": "x", "session": "BIZARRE"})[0]
         assert not exam_service.update_exam(ctx["prof"] + 999, eid, {"titre": "x"})[0]      # pas l'examen d'un autre
@@ -154,7 +156,10 @@ def test_report_csv_requires_ownership(ctx):
         db.commit()
         eid = e.id
     assert client(ctx["prof"], "enseignant").get(f"/enseignant/rapports.csv?examen={eid}").mimetype == "text/csv"
-    assert client(ctx["prof"] + 999, "enseignant").get(f"/enseignant/rapports.csv?examen={eid}").status_code == 404
+    with app.app_context():   # un VRAI autre enseignant (la session est revalidée en base : un identifiant inventé serait déconnecté)
+        assert auth_service.create_user("Autre", "Ad", "autre_ad@t.cm", "enseignant", "MotDePasse123")[0]
+        autre = utilisateur.get_by_email("autre_ad@t.cm").id
+    assert client(autre, "enseignant").get(f"/enseignant/rapports.csv?examen={eid}").status_code == 404
 
 
 def test_student_releve_and_roles(ctx):
@@ -189,7 +194,7 @@ def test_exam_type_sessions(ctx):
     assert 'data-sessions="AUCUNE"' in page and 'data-sessions="NORMALE,RATTRAPAGE"' in page
     with app.app_context():
         e = next(x for x in exam_service.list_exams(ctx["prof"]) if x["titre"] == "Ex CC-Sess")
-    assert "Ce type d'examen n'a pas de session" in c.get(f"/enseignant/examens/{e['id']}?onglet=infos").get_data(as_text=True)
+    assert 'value="Sans session"' in c.get(f"/enseignant/examens/{e['id']}?onglet=infos").get_data(as_text=True)
     admin_page = client(ctx["admin"], "administrateur").get("/admin/matieres").get_data(as_text=True)
     assert "Aucune session" in admin_page
 
@@ -218,4 +223,5 @@ def test_anonymity_only_for_types_without_session(ctx):
     with app.app_context():
         assert exam_service.get_exam(ex["id"], ctx["prof"])["anonyme"] is False
     page = c.get(f"/enseignant/examens/{ex['id']}?onglet=infos").get_data(as_text=True)
-    assert 'id="anon"' in page and "n'est possible que pour les types d'examen sans session" in page
+    import re
+    assert re.search(r'id="anon"[^>]*disabled', page)          # case d'anonymat désactivée pour un type à sessions

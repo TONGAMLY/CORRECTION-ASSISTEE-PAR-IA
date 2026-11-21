@@ -2,9 +2,10 @@
 {% block title %}Connexion{% endblock %}
 {% block shell %}
 <div class="auth-wrap">
-  <div class="text-center mb-3"><div class="logo mx-auto">A</div><h1 class="h3 fw-bold mt-2 mb-0">AICIA</h1></div>
+  <div class="text-center mb-3"><img class="auth-logo" src="{{ asset('img/aicia-logo.png') }}" alt="" width="190" height="52"><h1 class="visually-hidden">AICIA</h1><div class="small text-muted mt-2">Assisting In Correction IA</div></div>
   <div class="card auth-card"><div class="card-body p-4">
     <h2 class="h5 fw-semibold">Connexion</h2>
+    {% if limite %}<div class="alert alert-warning py-2 small" role="alert">Trop de tentatives échouées depuis votre adresse. Réessayez dans {{ limite }} minute{{ 's' if limite > 1 }}.</div>{% endif %}
     {% if error %}<div class="alert alert-danger py-2 small" role="alert">E-mail ou mot de passe incorrect.</div>{% endif %}
     <form method="post" novalidate><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label class="form-label small fw-medium" for="email">Adresse e-mail</label>

@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from flask import current_app
+from sqlalchemy import null
 from sqlalchemy.exc import SQLAlchemyError
 
 import db
@@ -144,7 +145,7 @@ def create_exam(teacher_id, form, fichier=None):
     try:
         ex = examen.create(cours_id=cours_id, enseignant_id=teacher_id, type_examen_id=type_id, titre=titre,
                            description=(form.get("description") or "").strip() or None, chemin_epreuve=chemin,
-                           date_examen=date_examen, type_session=session_code, note_sur=note_sur,
+                           date_examen=date_examen, type_session=session_code or null(), note_sur=note_sur,      # null() : sinon la valeur par défaut « NORMALE » serait écrite
                            anonyme=bool(form.get("anonyme")) and can_anonymise(t), statut="BROUILLON")
         db.commit()
     except SQLAlchemyError:
